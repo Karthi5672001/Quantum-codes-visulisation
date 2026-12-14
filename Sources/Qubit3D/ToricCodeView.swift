@@ -199,20 +199,33 @@ struct ToricCodeView: View {
 
     private var torusPanel: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                panelTitle("TORUS LATTICE")
+            HStack(alignment: .center) {
+                panelTitle(model.display == .torus ? "TORUS LATTICE" : "QUBIT GRID")
                 Spacer()
-                Text("\(model.qubitCount) qubits · drag to orbit")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(Color.white.opacity(0.3))
+                if model.display == .torus {
+                    Text("\(model.qubitCount) qubits · drag to orbit")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(Color.white.opacity(0.3))
+                }
+                Picker("Display", selection: $model.display) {
+                    ForEach(ToricDisplay.allCases) { display in
+                        Text(display.rawValue).tag(display)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 130)
             }
             .padding(.horizontal, 20)
             .padding(.top, 14)
 
-            TorusView(visualization: model.visualization)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            legend
+            if model.display == .torus {
+                TorusView(visualization: model.visualization)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                legend
+            } else {
+                gridContent
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.035, green: 0.045, blue: 0.07))
@@ -244,6 +257,106 @@ struct ToricCodeView: View {
         }
         .font(.system(size: 9, design: .monospaced))
         .foregroundStyle(Color.white.opacity(0.5))
+    }
+
+    // MARK: - Qubit grid
+
+    private var gridContent: some View {
+        VStack(spacing: 0) {
+            BlochGrid(vectors: model.playgroundVectors, size: model.size) { edge in
+                model.applyPlaygroundGate(to: edge)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 16)
+
+            gridToolbar
+        }
+    }
+
+    private var gridToolbar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                ForEach(PlaygroundGate.allCases) { gate in
+                    gateChip(gate)
+                }
+                Text("click a qubit to apply")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(Color.white.opacity(0.3))
+                Spacer()
+            }
+
+            HStack(spacing: 8) {
+                miniButton("H all") { model.hadamardAll() }
+                miniButton("CNOT layer") { model.cnotLayer() }
+                miniButton("Code state") { model.prepareCodeState() }
+                miniButton("X̄_A") { model.applyLogicalX(0) }
+                miniButton("Z̄_A") { model.applyLogicalZ(0) }
+                miniButton("Reset") { model.resetPlayground() }
+                Spacer()
+            }
+
+            HStack(spacing: 14) {
+                Text("logical")
+                expectationBadge("⟨X̄_A⟩", model.logicalExpectations[0])
+                expectationBadge("⟨Z̄_A⟩", model.logicalExpectations[1])
+                expectationBadge("⟨X̄_B⟩", model.logicalExpectations[2])
+                expectationBadge("⟨Z̄_B⟩", model.logicalExpectations[3])
+            }
+
+            Text("Each cell is one physical qubit's reduced Bloch vector. Entangling gates shrink arrows into dots - a fully entangled qubit has no local arrow left, and the logical state lives only in correlations.")
+                .font(.system(size: 10))
+                .foregroundStyle(Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .overlay(alignment: .top) {
+            Divider().overlay(Color.white.opacity(0.08))
+        }
+    }
+
+    private func gateChip(_ gate: PlaygroundGate) -> some View {
+        Button {
+            model.selectedGate = gate
+        } label: {
+            Text(gate.rawValue)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .frame(width: 30, height: 26)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(model.selectedGate == gate ? Color.black.opacity(0.85) : Color.white.opacity(0.8))
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(model.selectedGate == gate ? Color.cyan.opacity(0.85) : Color.white.opacity(0.06))
+        )
+    }
+
+    private func miniButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.white.opacity(0.8))
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color.white.opacity(0.05))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(Color.white.opacity(0.1), lineWidth: 1)
+        )
+    }
+
+    private func expectationBadge(_ label: String, _ value: Int) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+            Text(value == 0 ? "0" : (value > 0 ? "+1" : "−1"))
+                .foregroundStyle(value == 0 ? Color.white.opacity(0.4) : (value > 0 ? Color.green : Color.orange))
+        }
+        .font(.system(size: 10, design: .monospaced))
+        .foregroundStyle(Color.white.opacity(0.6))
     }
 
     // MARK: - Helpers
