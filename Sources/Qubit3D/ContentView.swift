@@ -1,314 +1,62 @@
-import AppKit
-import QubitCore
 import SwiftUI
 
+enum LabMode: String, CaseIterable, Identifiable {
+    case qubit = "Qubit Lab"
+    case toric = "Toric Code"
+
+    var id: String { rawValue }
+}
+
+final class AppModel: ObservableObject {
+    @Published var mode: LabMode = .toric
+}
+
 struct ContentView: View {
-    @StateObject private var model = QubitViewModel()
+    @StateObject private var appModel = AppModel()
+    @StateObject private var qubitModel = QubitViewModel()
+    @StateObject private var toricModel = ToricViewModel()
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-            VStack(spacing: 0) {
-                registerPanel
-                Divider().overlay(Color.white.opacity(0.08))
-                qSpherePanel
+        VStack(spacing: 0) {
+            topBar
+            Group {
+                switch appModel.mode {
+                case .qubit:
+                    QubitLabView(model: qubitModel)
+                case .toric:
+                    ToricCodeView(model: toricModel)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(red: 0.035, green: 0.045, blue: 0.07))
         }
         .frame(minWidth: 1120, minHeight: 760)
         .preferredColorScheme(.dark)
+        .background(Color(red: 0.035, green: 0.045, blue: 0.07))
     }
 
-    // MARK: - Sidebar
-
-    private var sidebar: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                header
-                registerControls
-                gateGrid
-                entanglingGates
-                readout
-                resetButton
-            }
-            .padding(24)
-        }
-        .frame(width: 340)
-        .background(Color(red: 0.05, green: 0.06, blue: 0.09))
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("QUBIT LAB")
+    private var topBar: some View {
+        HStack {
+            Text("QUBIT3D")
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .tracking(2)
-                .foregroundStyle(Color.cyan.opacity(0.8))
-            Text("Register + Q-sphere")
-                .font(.system(size: 24, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color.white)
-            Text("Local Bloch vectors on top, full state below.")
-                .font(.system(size: 12))
-                .foregroundStyle(Color.secondary)
-        }
-    }
+                .foregroundStyle(Color.white.opacity(0.6))
 
-    private var registerControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionLabel("REGISTER")
-            HStack {
-                Text("Qubits")
-                Spacer()
-                Picker("Qubits", selection: $model.qubitCount) {
-                    ForEach(1...3, id: \.self) { count in
-                        Text("\(count)").tag(count)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 120)
-            }
-            HStack {
-                Text("Active")
-                Spacer()
-                Picker("Active qubit", selection: $model.selectedQubit) {
-                    ForEach(0..<model.qubitCount, id: \.self) { qubit in
-                        Text("q\(qubit)").tag(qubit)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 120)
-            }
-        }
-        .font(.system(size: 12, design: .monospaced))
-        .foregroundStyle(Color.white.opacity(0.8))
-    }
+            Spacer()
 
-    private var gateGrid: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionLabel("SINGLE-QUBIT GATES  ·  q\(model.selectedQubit)")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                ForEach(Gate.allCases, id: \.self) { gate in
-                    gateButton(gate)
+            Picker("Lab", selection: $appModel.mode) {
+                ForEach(LabMode.allCases) { lab in
+                    Text(lab.rawValue).tag(lab)
                 }
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 240)
         }
-    }
-
-    private func gateButton(_ gate: Gate) -> some View {
-        Button {
-            model.apply(gate)
-        } label: {
-            Text(gate.rawValue)
-                .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                .frame(maxWidth: .infinity, minHeight: 40)
+        .padding(.horizontal, 20)
+        .frame(height: 44)
+        .background(Color(red: 0.05, green: 0.06, blue: 0.09))
+        .overlay(alignment: .bottom) {
+            Divider().overlay(Color.white.opacity(0.08))
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color.white)
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color.white.opacity(0.06))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .stroke(Color.cyan.opacity(0.25), lineWidth: 1)
-        )
-    }
-
-    private var entanglingGates: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionLabel("TWO-QUBIT GATES")
-            HStack(spacing: 8) {
-                actionButton("CNOT q\(model.selectedQubit)→q\(model.partnerQubit)") {
-                    model.applyCNOT()
-                }
-                actionButton("CZ") {
-                    model.applyCZ()
-                }
-            }
-            actionButton("Prepare Bell Φ⁺") {
-                model.prepareBellState()
-            }
-        }
-        .disabled(model.qubitCount < 2)
-        .opacity(model.qubitCount < 2 ? 0.4 : 1)
-    }
-
-    private func actionButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .frame(maxWidth: .infinity, minHeight: 32)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color.white.opacity(0.85))
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.white.opacity(0.05))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
-        )
-    }
-
-    private var readout: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionLabel("AMPLITUDES")
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Color.clear.frame(width: 9, height: 9)
-                    Text("state")
-                    Spacer()
-                    Text("|a|").frame(width: 42, alignment: .trailing)
-                    Text("P").frame(width: 54, alignment: .trailing)
-                    Text("φ").frame(width: 42, alignment: .trailing)
-                }
-                .foregroundStyle(Color.white.opacity(0.35))
-
-                ForEach(model.basisLines) { line in
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(Color(nsColor: PhasePalette.nsColor(for: line.phase)))
-                            .frame(width: 9, height: 9)
-                        Text("|\(line.label)⟩")
-                        Spacer()
-                        Text(String(format: "%.3f", line.magnitude))
-                            .frame(width: 42, alignment: .trailing)
-                        Text(String(format: "%.1f%%", line.probability * 100))
-                            .frame(width: 54, alignment: .trailing)
-                        Text(String(format: "%+.2f", line.phase))
-                            .frame(width: 42, alignment: .trailing)
-                            .foregroundStyle(Color.white.opacity(0.55))
-                    }
-                }
-            }
-            .font(.system(size: 11, design: .monospaced))
-            .foregroundStyle(Color.white.opacity(0.85))
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.black.opacity(0.35))
-            )
-
-            sectionLabel("LOCAL PURITY")
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(model.blochVectors.enumerated()), id: \.offset) { index, vector in
-                    let length = (vector.x * vector.x + vector.y * vector.y + vector.z * vector.z).squareRoot()
-                    HStack {
-                        Text("q\(index)")
-                        Spacer()
-                        Text(String(format: "|r| = %.3f", length))
-                            .foregroundStyle(length < 0.999 ? Color.orange : Color.white.opacity(0.55))
-                    }
-                }
-                if model.blochVectors.contains(where: { vector in
-                    (vector.x * vector.x + vector.y * vector.y + vector.z * vector.z).squareRoot() < 0.999
-                }) {
-                    Text("|r| < 1 means the qubit is entangled with the register.")
-                        .font(.system(size: 10))
-                        .foregroundStyle(Color.orange.opacity(0.75))
-                        .padding(.top, 2)
-                }
-            }
-            .font(.system(size: 11, design: .monospaced))
-            .foregroundStyle(Color.white.opacity(0.85))
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.black.opacity(0.35))
-            )
-        }
-    }
-
-    private var resetButton: some View {
-        Button {
-            model.reset()
-        } label: {
-            Text("Reset register")
-                .font(.system(size: 12, weight: .medium, design: .monospaced))
-                .frame(maxWidth: .infinity, minHeight: 36)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color.white.opacity(0.8))
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color.white.opacity(0.05))
-        )
-    }
-
-    // MARK: - Main panels
-
-    private var registerPanel: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                panelTitle("BLOCH REGISTER")
-                Spacer()
-                Text("drag to orbit")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(Color.white.opacity(0.3))
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
-
-            RegisterView(vectors: model.blochVectors)
-                .frame(height: 240)
-        }
-    }
-
-    private var qSpherePanel: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center) {
-                panelTitle("Q-SPHERE")
-                Spacer()
-                phaseLegend
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
-
-            QSphereView(entries: model.qSphereEntries, qubitCount: model.qubitCount)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private var phaseLegend: some View {
-        HStack(spacing: 6) {
-            Text("−π")
-            LinearGradient(gradient: phaseGradient, startPoint: .leading, endPoint: .trailing)
-                .frame(width: 110, height: 8)
-                .clipShape(Capsule())
-            Text("π")
-        }
-        .font(.system(size: 9, design: .monospaced))
-        .foregroundStyle(Color.white.opacity(0.45))
-    }
-
-    private var phaseGradient: Gradient {
-        let stops = stride(from: -1.0, through: 1.0, by: 0.125).map { value in
-            Gradient.Stop(
-                color: Color(nsColor: PhasePalette.nsColor(for: value * .pi)),
-                location: (value + 1) / 2
-            )
-        }
-        return Gradient(stops: stops)
-    }
-
-    // MARK: - Helpers
-
-    private func panelTitle(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-            .tracking(1.6)
-            .foregroundStyle(Color.white.opacity(0.5))
-    }
-
-    private func sectionLabel(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-            .tracking(1.6)
-            .foregroundStyle(Color.secondary)
     }
 }
