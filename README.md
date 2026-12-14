@@ -49,5 +49,13 @@ also unavailable under CLT, so the app uses the classic
 ```
 Sources/QubitCore   Pure-Swift physics core (no UI dependencies)
 Sources/Qubit3D     SwiftUI + SceneKit macOS app
+Sources/QubitBench  Dense statevector scale benchmark
 Tests/QubitCoreTests
 ```
+
+## Benchmark
+
+```sh
+swift run -c release QubitBench <qubit-count>
+```
+
