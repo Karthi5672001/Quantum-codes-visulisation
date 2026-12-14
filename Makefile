@@ -1,0 +1,19 @@
+SWIFT_BIN := $(shell xcrun --find swift 2>/dev/null || which swift)
+PLUGIN_DIR := $(dir $(SWIFT_BIN))../lib/swift/host/plugins
+TESTING_PLUGIN := $(PLUGIN_DIR)/testing/libTestingMacros.dylib
+
+.PHONY: build run test clean
+
+build:
+	swift build
+
+run:
+	swift run Qubit3D
+
+# Command Line Tools-only setups don't pass the Swift Testing macro plugin
+# to the compiler, so load it explicitly.
+test:
+	swift test -Xswiftc -load-plugin-library -Xswiftc $(TESTING_PLUGIN)
+
+clean:
+	swift package clean
