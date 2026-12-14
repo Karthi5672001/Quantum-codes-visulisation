@@ -118,6 +118,15 @@ struct CSSCodeTests {
         #expect(round.violatedXChecks.isEmpty)
         #expect(round.logicalFlips.z == [true])
     }
+
+    @Test("Steane color code has one logical qubit at distance 3")
+    func steane() {
+        let code = CSSCode.steane()
+        #expect(code.qubitCount == 7)
+        #expect(code.logicalQubitCount == 1)
+        #expect(minimumLogicalWeight(of: code, zType: true) == 3)
+        #expect(minimumLogicalWeight(of: code, zType: false) == 3)
+    }
 }
 
 // MARK: - Test helpers

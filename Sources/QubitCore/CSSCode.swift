@@ -155,4 +155,23 @@ extension CSSCode {
             logicalZ: [logicalZ]
         )
     }
+
+    /// The 7-qubit Steane color code, the smallest triangular 6.6.6 color code.
+    ///
+    /// X and Z checks share the same three weight-4 faces; qubit 0 lies on all
+    /// three faces, which is why the code has distance 3.
+    public static func steane() -> CSSCode {
+        let faces = [
+            [0, 1, 2, 3],
+            [0, 1, 4, 5],
+            [0, 2, 4, 6],
+        ]
+        return CSSCode(
+            qubitCount: 7,
+            xChecks: faces,
+            zChecks: faces,
+            logicalX: [[0, 1, 2, 3, 4, 5, 6]],
+            logicalZ: [[0, 1, 2, 3, 4, 5, 6]]
+        )
+    }
 }

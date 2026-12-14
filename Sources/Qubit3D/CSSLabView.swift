@@ -34,7 +34,7 @@ struct CSSLabView: View {
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .tracking(2)
                 .foregroundStyle(Color.cyan.opacity(0.8))
-            Text(model.family == .surface ? "Surface code" : "Repetition code")
+            Text(model.codeTitle)
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
                 .foregroundStyle(Color.white)
             Text(model.codeDescription)
@@ -55,17 +55,19 @@ struct CSSLabView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
 
-            HStack {
-                Text(model.family == .surface ? "Distance d" : "Qubits n")
-                Spacer()
-                Picker("Size", selection: $model.distance) {
-                    ForEach([3, 5, 7], id: \.self) { value in
-                        Text("\(value)").tag(value)
+            if model.family != .steane {
+                HStack {
+                    Text(model.family == .surface ? "Distance d" : "Qubits n")
+                    Spacer()
+                    Picker("Size", selection: $model.distance) {
+                        ForEach([3, 5, 7], id: \.self) { value in
+                            Text("\(value)").tag(value)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 150)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 150)
             }
 
             infoRow("Parameters", model.codeParameters)

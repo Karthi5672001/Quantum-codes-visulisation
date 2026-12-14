@@ -4,6 +4,7 @@ import QubitCore
 enum CodeFamily: String, CaseIterable, Identifiable {
     case surface = "Surface"
     case repetition = "Repetition"
+    case steane = "Steane"
 
     var id: String { rawValue }
 }
@@ -47,7 +48,19 @@ final class CSSViewModel: ObservableObject {
     }
 
     var codeParameters: String {
-        "[[\(code.qubitCount), \(code.logicalQubitCount), \(distance)]]"
+        "[[\(code.qubitCount), \(code.logicalQubitCount), \(codeDistance)]]"
+    }
+
+    var codeDistance: Int {
+        family == .steane ? 3 : distance
+    }
+
+    var codeTitle: String {
+        switch family {
+        case .surface: "Surface code"
+        case .repetition: "Repetition code"
+        case .steane: "Steane code"
+        }
     }
 
     var codeDescription: String {
@@ -56,6 +69,8 @@ final class CSSViewModel: ObservableObject {
             "Rotated surface code: d² data qubits, distance d."
         case .repetition:
             "Repetition code: n qubits, protects against bit flips."
+        case .steane:
+            "7-qubit color code: the smallest triangular 6.6.6 code."
         }
     }
 
@@ -86,7 +101,14 @@ final class CSSViewModel: ObservableObject {
     }
 
     private func rebuild() {
-        code = family == .surface ? .surface(distance: distance) : .repetition(size: distance)
+        switch family {
+        case .surface:
+            code = .surface(distance: distance)
+        case .repetition:
+            code = .repetition(size: distance)
+        case .steane:
+            code = .steane()
+        }
         engine = CSSErrorCorrection(code: code)
         rng = SeededGenerator(seed: 0xDEC0DE)
         lastRound = nil

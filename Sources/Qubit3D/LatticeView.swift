@@ -19,6 +19,8 @@ struct LatticeView: View {
                 drawSurface(context: context, size: size)
             case .repetition:
                 drawRepetition(context: context, size: size)
+            case .steane:
+                drawSteane(context: context, size: size)
             }
         }
     }
@@ -136,6 +138,57 @@ struct LatticeView: View {
         }
     }
 
+    // MARK: - Steane color code
+
+    private func drawSteane(context: GraphicsContext, size: CGSize) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let radius = min(size.width, size.height) * 0.26
+        let angles: [Int: Double] = [1: 90, 2: 210, 4: 330, 3: 30, 5: 150, 6: 270]
+
+        func position(_ qubit: Int) -> CGPoint {
+            guard let degrees = angles[qubit] else { return center }
+            let radians = degrees * .pi / 180
+            return CGPoint(x: center.x + radius * cos(radians), y: center.y + radius * sin(radians))
+        }
+
+        let cell = min(size.width, size.height) * 0.12
+
+        for (index, check) in code.xChecks.enumerated() {
+            drawCheck(
+                context: context,
+                points: check.map(position),
+                violated: round?.xCheckSyndromes[index] ?? false,
+                color: TorusPalette.xError,
+                letter: "X",
+                cell: cell,
+                offset: CGPoint(x: -cell * 0.05, y: -cell * 0.05)
+            )
+        }
+
+        for (index, check) in code.zChecks.enumerated() {
+            drawCheck(
+                context: context,
+                points: check.map(position),
+                violated: round?.zCheckSyndromes[index] ?? false,
+                color: TorusPalette.zError,
+                letter: "Z",
+                cell: cell * 0.72,
+                offset: CGPoint(x: cell * 0.08, y: cell * 0.08)
+            )
+        }
+
+        if showLogicalX {
+            drawDashedCircle(context: context, center: center, radius: radius + 26, color: TorusPalette.logicalX)
+        }
+        if showLogicalZ {
+            drawDashedCircle(context: context, center: center, radius: radius + 44, color: TorusPalette.logicalZ)
+        }
+
+        for qubit in 0..<code.qubitCount {
+            drawQubit(context: context, at: position(qubit), qubit: qubit, radius: 10)
+        }
+    }
+
     // MARK: - Shared drawing
 
     private func drawCheck(
@@ -144,13 +197,17 @@ struct LatticeView: View {
         violated: Bool,
         color: NSColor,
         letter: String,
-        cell: CGFloat
+        cell: CGFloat,
+        offset: CGPoint = .zero
     ) {
         guard !points.isEmpty else { return }
 
         var sum = CGPoint.zero
         for point in points { sum = CGPoint(x: sum.x + point.x, y: sum.y + point.y) }
-        let center = CGPoint(x: sum.x / CGFloat(points.count), y: sum.y / CGFloat(points.count))
+        let center = CGPoint(
+            x: sum.x / CGFloat(points.count) + offset.x,
+            y: sum.y / CGFloat(points.count) + offset.y
+        )
 
         var spokes = Path()
         for point in points {
@@ -201,6 +258,25 @@ struct LatticeView: View {
         context.stroke(
             path,
             with: .color(Color(nsColor: color).opacity(0.75)),
+            style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])
+        )
+    }
+
+    private func drawDashedCircle(
+        context: GraphicsContext,
+        center: CGPoint,
+        radius: CGFloat,
+        color: NSColor
+    ) {
+        let circle = Path(ellipseIn: CGRect(
+            x: center.x - radius,
+            y: center.y - radius,
+            width: radius * 2,
+            height: radius * 2
+        ))
+        context.stroke(
+            circle,
+            with: .color(Color(nsColor: color).opacity(0.65)),
             style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])
         )
     }
