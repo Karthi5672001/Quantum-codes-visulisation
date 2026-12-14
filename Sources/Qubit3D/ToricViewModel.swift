@@ -4,6 +4,7 @@ import QubitCore
 enum ToricDisplay: String, CaseIterable, Identifiable {
     case torus = "Torus"
     case qubits = "Qubits"
+    case threshold = "Threshold"
 
     var id: String { rawValue }
 }
@@ -18,6 +19,7 @@ enum PlaygroundGate: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+@MainActor
 final class ToricViewModel: ObservableObject {
     @Published var size = 7 {
         didSet {
@@ -35,7 +37,8 @@ final class ToricViewModel: ObservableObject {
     @Published private(set) var logicalX: [Bool] = [false, false]
     @Published private(set) var logicalZ: [Bool] = [false, false]
     @Published private(set) var logicalFailures = 0
-    @Published private(set) var sampledLogicalErrorRate: Double?
+    @Published private(set) var thresholdSamples: [ToricCode.ThresholdSample] = []
+    @Published private(set) var isSweeping = false
 
     @Published var selectedGate: PlaygroundGate = .h
     @Published private(set) var playgroundVectors: [SIMD3<Double>] = []
@@ -78,13 +81,22 @@ final class ToricViewModel: ObservableObject {
         logicalFailures = code.logicalFailures
     }
 
-    func sampleLogicalErrorRate(rounds: Int = 200) {
-        sampledLogicalErrorRate = ToricCode.logicalErrorRate(
-            size: size,
-            errorRate: errorRate,
-            rounds: rounds,
-            seed: 7
-        )
+    func runThresholdSweep(rounds: Int = 200) {
+        guard !isSweeping else { return }
+        isSweeping = true
+        let rates = (0...16).map { Double($0) / 100.0 }
+        Task {
+            let samples = await Task.detached(priority: .userInitiated) {
+                ToricCode.thresholdSweep(
+                    sizes: [3, 5, 7],
+                    errorRates: rates,
+                    rounds: rounds,
+                    seed: 0xBEEF
+                )
+            }.value
+            thresholdSamples = samples
+            isSweeping = false
+        }
     }
 
     func reset() {
@@ -180,7 +192,6 @@ final class ToricViewModel: ObservableObject {
         logicalX = [false, false]
         logicalZ = [false, false]
         logicalFailures = 0
-        sampledLogicalErrorRate = nil
         playground = StabilizerState(qubitCount: 2 * size * size)
         refreshPlayground()
     }

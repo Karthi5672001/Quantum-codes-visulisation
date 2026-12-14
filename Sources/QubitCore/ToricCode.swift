@@ -140,6 +140,39 @@ public struct ToricCode: Sendable {
         return rounds > 0 ? Double(failures) / Double(rounds) : 0
     }
 
+    /// One point of a threshold sweep: logical error rate for a lattice size
+    /// at a given physical error rate.
+    public struct ThresholdSample: Hashable, Sendable {
+        public let size: Int
+        public let errorRate: Double
+        public let logicalErrorRate: Double
+    }
+
+    /// Samples the logical error rate across lattice sizes and error rates.
+    ///
+    /// Plotting the result shows the threshold: below it, larger codes
+    /// suppress errors; above it, larger codes fail more often.
+    public static func thresholdSweep(
+        sizes: [Int],
+        errorRates: [Double],
+        rounds: Int,
+        seed: UInt64 = 1
+    ) -> [ThresholdSample] {
+        var samples: [ThresholdSample] = []
+        for (sizeIndex, size) in sizes.enumerated() {
+            for (rateIndex, rate) in errorRates.enumerated() {
+                let logical = logicalErrorRate(
+                    size: size,
+                    errorRate: rate,
+                    rounds: rounds,
+                    seed: seed &+ UInt64(sizeIndex &* 1_000 &+ rateIndex)
+                )
+                samples.append(ThresholdSample(size: size, errorRate: rate, logicalErrorRate: logical))
+            }
+        }
+        return samples
+    }
+
     // MARK: - Syndromes
 
     public func vertexSyndromes(zErrors: [Bool]) -> [Bool] {

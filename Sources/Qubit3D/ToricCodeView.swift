@@ -1,4 +1,5 @@
 import AppKit
+import Charts
 import SwiftUI
 
 struct ToricCodeView: View {
@@ -21,7 +22,6 @@ struct ToricCodeView: View {
                 errorControls
                 actionButtons
                 logicalSection
-                monteCarloSection
             }
             .padding(24)
         }
@@ -167,40 +167,12 @@ struct ToricCodeView: View {
             .foregroundStyle(active ? Color(nsColor: color) : Color.white.opacity(0.3))
     }
 
-    private var monteCarloSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionLabel("MONTE CARLO")
-            Button {
-                model.sampleLogicalErrorRate()
-            } label: {
-                Text("Sample 200 rounds")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .frame(maxWidth: .infinity, minHeight: 32)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color.white.opacity(0.85))
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-            )
-
-            if let rate = model.sampledLogicalErrorRate {
-                infoRow("Logical error rate", String(format: "%.1f%%", rate * 100))
-                    .font(.system(size: 12, design: .monospaced))
-            }
-        }
-    }
-
     // MARK: - Torus panel
 
     private var torusPanel: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {
-                panelTitle(model.display == .torus ? "TORUS LATTICE" : "QUBIT GRID")
+                panelTitle(displayTitle)
                 Spacer()
                 if model.display == .torus {
                     Text("\(model.qubitCount) qubits · drag to orbit")
@@ -214,21 +186,80 @@ struct ToricCodeView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 130)
+                .frame(width: 190)
             }
             .padding(.horizontal, 20)
             .padding(.top, 14)
 
-            if model.display == .torus {
+            switch model.display {
+            case .torus:
                 TorusView(visualization: model.visualization)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 legend
-            } else {
+            case .qubits:
                 gridContent
+            case .threshold:
+                thresholdContent
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.035, green: 0.045, blue: 0.07))
+    }
+
+    private var displayTitle: String {
+        switch model.display {
+        case .torus: "TORUS LATTICE"
+        case .qubits: "QUBIT GRID"
+        case .threshold: "THRESHOLD SWEEP"
+        }
+    }
+
+    private var thresholdContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Logical error rate per round vs. physical error rate, for L = 3, 5, 7.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.secondary)
+                Spacer()
+                miniButton(model.isSweeping ? "Running…" : "Run sweep") {
+                    model.runThresholdSweep()
+                }
+                .disabled(model.isSweeping)
+            }
+
+            if model.thresholdSamples.isEmpty {
+                VStack(spacing: 8) {
+                    Spacer()
+                    Text("Run the sweep to see the threshold crossing.")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(Color.white.opacity(0.35))
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Chart {
+                    ForEach(model.thresholdSamples, id: \.self) { sample in
+                        LineMark(
+                            x: .value("Physical error rate", sample.errorRate),
+                            y: .value("Logical error rate", sample.logicalErrorRate)
+                        )
+                        .foregroundStyle(by: .value("Lattice", "L = \(sample.size)"))
+                        .symbol(by: .value("Lattice", "L = \(sample.size)"))
+                    }
+                }
+                .chartYScale(domain: 0...1)
+                .chartXAxisLabel("physical error rate p")
+                .chartYAxisLabel("logical error rate")
+                .chartLegend(position: .top)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+
+            Text("Below the threshold, growing L suppresses the logical error rate; above it, larger codes fail more often. The crossing is the threshold of this code under the matching decoder. Each point averages 200 rounds.")
+                .font(.system(size: 10))
+                .foregroundStyle(Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
     }
 
     private var legend: some View {

@@ -141,4 +141,17 @@ struct ToricCodeTests {
         #expect(high > 0.5)
         #expect(low < high)
     }
+
+    @Test("A threshold sweep returns one sample per size and rate")
+    func thresholdSweep() {
+        let samples = ToricCode.thresholdSweep(
+            sizes: [3, 5],
+            errorRates: [0.01, 0.2],
+            rounds: 20,
+            seed: 3
+        )
+        #expect(samples.count == 4)
+        #expect(Set(samples.map(\.size)) == [3, 5])
+        #expect(samples.allSatisfy { (0...1).contains($0.logicalErrorRate) })
+    }
 }

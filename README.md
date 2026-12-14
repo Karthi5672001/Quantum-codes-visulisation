@@ -10,11 +10,13 @@ Milestone 3 - Toric Code Lab with a stabilizer playground:
 - 3D torus view: qubits on edges, anyons on vertices/faces, logical loops,
   error/correction/residual coloring
 - Matching decoder, accumulated logical frame, Monte Carlo logical error rate
+- Threshold sweep view (Swift Charts): logical error rate vs. physical error
+  rate for L = 3, 5, 7, computed off the main thread
 - 98-qubit stabilizer playground ("Qubits" view): exact reduced Bloch vectors
   for every physical qubit, Clifford gates, CNOT layer, toric code ground-state
   preparation, and logical X/Z operators with live logical expectations
 
-Planned: threshold sweep chart, braiding/fusion demo, stabilizer inspector.
+Planned: braiding/fusion demo, stabilizer inspector.
 
 ## Requirements
 
