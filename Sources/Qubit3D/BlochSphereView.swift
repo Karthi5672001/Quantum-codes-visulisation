@@ -10,15 +10,7 @@ struct BlochSphereView: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> SCNView {
-        let view = SCNView()
-        view.scene = context.coordinator.scene
-        view.allowsCameraControl = true
-        view.autoenablesDefaultLighting = false
-        view.antialiasingMode = .multisampling4X
-        view.backgroundColor = NSColor(red: 0.035, green: 0.045, blue: 0.07, alpha: 1)
-        view.rendersContinuously = false
-        view.preferredFramesPerSecond = 60
-        return view
+        SceneSupport.makeView(scene: context.coordinator.scene)
     }
 
     func updateNSView(_ nsView: SCNView, context: Context) {

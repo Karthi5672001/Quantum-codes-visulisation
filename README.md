@@ -4,14 +4,16 @@ A native macOS simulator that visualizes qubit states in 3D.
 
 ## Status
 
-Milestone 1 - Qubit Lab foundation:
+Milestone 2 - multi-qubit register and Q-sphere:
 
-- Bloch sphere rendered with SceneKit (orbit camera)
-- Single-qubit gates: X, Y, Z, H, S, T
-- Live state readout: amplitudes, probabilities, and Bloch vector components
+- 1-3 qubit register with one Bloch sphere per qubit (SceneKit)
+- Q-sphere showing every basis state: latitude by Hamming weight, radius by
+  amplitude, color by phase, size by probability
+- Single-qubit gates on the active qubit, CNOT/CZ, and a Bell-state preset
+- Live amplitudes, probabilities, phases and local purity readout
 
-Planned: Q-sphere for multi-qubit states, then the Toric Code Lab
-(anyons, decoding, logical operators, braiding, threshold sweep).
+Planned: Toric Code Lab (anyons, decoding, logical operators, braiding,
+threshold sweep).
 
 ## Requirements
 
