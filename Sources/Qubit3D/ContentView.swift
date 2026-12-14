@@ -3,6 +3,7 @@ import SwiftUI
 enum LabMode: String, CaseIterable, Identifiable {
     case qubit = "Qubit Lab"
     case toric = "Toric Code"
+    case css = "CSS Codes"
 
     var id: String { rawValue }
 }
@@ -15,6 +16,7 @@ struct ContentView: View {
     @StateObject private var appModel = AppModel()
     @StateObject private var qubitModel = QubitViewModel()
     @StateObject private var toricModel = ToricViewModel()
+    @StateObject private var cssModel = CSSViewModel()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,6 +27,8 @@ struct ContentView: View {
                     QubitLabView(model: qubitModel)
                 case .toric:
                     ToricCodeView(model: toricModel)
+                case .css:
+                    CSSLabView(model: cssModel)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -50,7 +54,7 @@ struct ContentView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 240)
+            .frame(width: 320)
         }
         .padding(.horizontal, 20)
         .frame(height: 44)

@@ -1,0 +1,219 @@
+import AppKit
+import QubitCore
+import SwiftUI
+
+/// A 2D lattice diagram of a CSS code: data qubits as dots, stabilizers as
+/// squares with spokes, and the last round's errors/corrections as colors.
+struct LatticeView: View {
+    var code: CSSCode
+    var family: CodeFamily
+    var distance: Int
+    var round: CSSRound?
+    var showLogicalX: Bool
+    var showLogicalZ: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            switch family {
+            case .surface:
+                drawSurface(context: context, size: size)
+            case .repetition:
+                drawRepetition(context: context, size: size)
+            }
+        }
+    }
+
+    // MARK: - Surface code
+
+    private func drawSurface(context: GraphicsContext, size: CGSize) {
+        let d = distance
+        let padding: CGFloat = 56
+        let cell = min(size.width - 2 * padding, size.height - 2 * padding) / CGFloat(max(d - 1, 1))
+        let originX = (size.width - cell * CGFloat(d - 1)) / 2
+        let originY = (size.height - cell * CGFloat(d - 1)) / 2
+
+        func position(_ qubit: Int) -> CGPoint {
+            let a = qubit % d
+            let b = qubit / d
+            return CGPoint(x: originX + CGFloat(a) * cell, y: originY + CGFloat(d - 1 - b) * cell)
+        }
+
+        for (index, check) in code.xChecks.enumerated() {
+            drawCheck(
+                context: context,
+                points: check.map(position),
+                violated: round?.xCheckSyndromes[index] ?? false,
+                color: TorusPalette.xError,
+                letter: "X",
+                cell: cell
+            )
+        }
+
+        for (index, check) in code.zChecks.enumerated() {
+            drawCheck(
+                context: context,
+                points: check.map(position),
+                violated: round?.zCheckSyndromes[index] ?? false,
+                color: TorusPalette.zError,
+                letter: "Z",
+                cell: cell
+            )
+        }
+
+        if showLogicalZ, let logical = code.logicalZ.first {
+            drawLogical(
+                context: context,
+                points: logical.sorted().map(position),
+                color: TorusPalette.logicalZ,
+                offset: CGVector(dx: 0, dy: -cell * 0.22)
+            )
+        }
+
+        if showLogicalX, let logical = code.logicalX.first {
+            drawLogical(
+                context: context,
+                points: logical.sorted().map(position),
+                color: TorusPalette.logicalX,
+                offset: CGVector(dx: -cell * 0.22, dy: 0)
+            )
+        }
+
+        for qubit in 0..<code.qubitCount {
+            drawQubit(context: context, at: position(qubit), qubit: qubit, radius: cell * 0.13)
+        }
+    }
+
+    // MARK: - Repetition code
+
+    private func drawRepetition(context: GraphicsContext, size: CGSize) {
+        let n = code.qubitCount
+        let padding: CGFloat = 72
+        let spacing = (size.width - 2 * padding) / CGFloat(max(n - 1, 1))
+        let y = size.height / 2
+
+        func position(_ qubit: Int) -> CGPoint {
+            CGPoint(x: padding + CGFloat(qubit) * spacing, y: y)
+        }
+
+        for (index, check) in code.zChecks.enumerated() {
+            drawCheck(
+                context: context,
+                points: check.map(position),
+                violated: round?.zCheckSyndromes[index] ?? false,
+                color: TorusPalette.zError,
+                letter: "Z",
+                cell: spacing * 0.55
+            )
+        }
+
+        if showLogicalX, let logical = code.logicalX.first {
+            drawLogical(
+                context: context,
+                points: logical.sorted().map(position),
+                color: TorusPalette.logicalX,
+                offset: CGVector(dx: 0, dy: -spacing * 0.45)
+            )
+        }
+
+        if showLogicalZ, let logical = code.logicalZ.first, let qubit = logical.first {
+            let point = position(qubit)
+            let radius = spacing * 0.18
+            let circle = Path(ellipseIn: CGRect(
+                x: point.x - radius,
+                y: point.y - radius,
+                width: radius * 2,
+                height: radius * 2
+            ))
+            context.stroke(
+                circle,
+                with: .color(Color(nsColor: TorusPalette.logicalZ).opacity(0.8)),
+                style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])
+            )
+        }
+
+        for qubit in 0..<code.qubitCount {
+            drawQubit(context: context, at: position(qubit), qubit: qubit, radius: spacing * 0.16)
+        }
+    }
+
+    // MARK: - Shared drawing
+
+    private func drawCheck(
+        context: GraphicsContext,
+        points: [CGPoint],
+        violated: Bool,
+        color: NSColor,
+        letter: String,
+        cell: CGFloat
+    ) {
+        guard !points.isEmpty else { return }
+
+        var sum = CGPoint.zero
+        for point in points { sum = CGPoint(x: sum.x + point.x, y: sum.y + point.y) }
+        let center = CGPoint(x: sum.x / CGFloat(points.count), y: sum.y / CGFloat(points.count))
+
+        var spokes = Path()
+        for point in points {
+            spokes.move(to: center)
+            spokes.addLine(to: point)
+        }
+        context.stroke(
+            spokes,
+            with: .color(Color(nsColor: color).opacity(0.16)),
+            lineWidth: 1
+        )
+
+        let side = cell * 0.5
+        let rect = CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
+        let square = Path(roundedRect: rect, cornerRadius: side * 0.18)
+        context.fill(square, with: .color(Color(nsColor: color).opacity(violated ? 0.55 : 0.07)))
+        context.stroke(
+            square,
+            with: .color(Color(nsColor: color).opacity(violated ? 1 : 0.28)),
+            lineWidth: violated ? 2 : 1
+        )
+
+        if side > 16 {
+            let text = Text(letter)
+                .font(.system(size: side * 0.42, weight: .bold, design: .monospaced))
+            context.draw(context.resolve(text), at: center)
+        }
+    }
+
+    private func drawQubit(context: GraphicsContext, at point: CGPoint, qubit: Int, radius: CGFloat) {
+        let color = Color(nsColor: statusColor(qubit))
+        let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
+        context.fill(Path(ellipseIn: rect), with: .color(color))
+    }
+
+    private func drawLogical(
+        context: GraphicsContext,
+        points: [CGPoint],
+        color: NSColor,
+        offset: CGVector
+    ) {
+        guard points.count > 1 else { return }
+        var path = Path()
+        path.move(to: CGPoint(x: points[0].x + offset.dx, y: points[0].y + offset.dy))
+        for point in points.dropFirst() {
+            path.addLine(to: CGPoint(x: point.x + offset.dx, y: point.y + offset.dy))
+        }
+        context.stroke(
+            path,
+            with: .color(Color(nsColor: color).opacity(0.75)),
+            style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])
+        )
+    }
+
+    private func statusColor(_ qubit: Int) -> NSColor {
+        guard let round else { return TorusPalette.qubit }
+        if round.residualX[qubit] || round.residualZ[qubit] { return TorusPalette.residual }
+        if round.correctionX[qubit] || round.correctionZ[qubit] { return TorusPalette.correction }
+        let x = round.xErrors[qubit]
+        let z = round.zErrors[qubit]
+        if x && z { return TorusPalette.both }
+        if x { return TorusPalette.xError }
+        if z { return TorusPalette.zError }
+        return TorusPalette.qubit
+    }
+}
