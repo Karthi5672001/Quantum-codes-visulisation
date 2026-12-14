@@ -15,15 +15,19 @@ struct TorusVisualization: Equatable {
     var anyonFaces: [Int]
     var showLogicalX: Bool
     var showLogicalZ: Bool
+    var braidEVertex: Int?
+    var braidMFace: Int?
+    var braidFused: Bool
 }
 
 /// Draws a toric code on a translucent torus: qubits on edges, anyons on
 /// vertices/faces, and the logical operators as rings that wrap around it.
 final class TorusScene {
+    static let majorRadius: Double = 2.0
+    static let minorRadius: Double = 0.75
+
     let scene = SCNScene()
 
-    private let majorRadius: Double = 2.0
-    private let minorRadius: Double = 0.75
     private let logicalOffset: Double = 0.06
 
     private var currentSize = 0
@@ -32,6 +36,10 @@ final class TorusScene {
     private var logicalZNodes: [SCNNode] = []
     private let dynamicNode = SCNNode()
 
+    private var braidENode: SCNNode?
+    private var braidMNode: SCNNode?
+    private var braidPsiNode: SCNNode?
+
     func update(_ visualization: TorusVisualization) {
         if visualization.size != currentSize {
             rebuild(size: visualization.size)
@@ -39,15 +47,16 @@ final class TorusScene {
         updateQubitColors(visualization)
         updateLogicalVisibility(visualization)
         updateAnyons(visualization)
+        updateBraid(visualization)
     }
 
     // MARK: - Geometry helpers
 
     private func point(u: Double, v: Double) -> SIMD3<Float> {
-        let radius = majorRadius + minorRadius * cos(v)
+        let radius = Self.majorRadius + Self.minorRadius * cos(v)
         return SIMD3<Float>(
             Float(radius * cos(u)),
-            Float(minorRadius * sin(v)),
+            Float(Self.minorRadius * sin(v)),
             Float(radius * sin(u))
         )
     }
@@ -58,6 +67,22 @@ final class TorusScene {
             Float(sin(v)),
             Float(cos(v) * sin(u))
         )
+    }
+
+    private func vertexPosition(_ vertex: Int) -> SIMD3<Float> {
+        let x = vertex % currentSize
+        let y = vertex / currentSize
+        let u = 2 * Double.pi * Double(x) / Double(currentSize)
+        let v = 2 * Double.pi * Double(y) / Double(currentSize)
+        return point(u: u, v: v) + normal(u: u, v: v) * 0.12
+    }
+
+    private func facePosition(_ face: Int) -> SIMD3<Float> {
+        let x = face % currentSize
+        let y = face / currentSize
+        let u = 2 * Double.pi * (Double(x) + 0.5) / Double(currentSize)
+        let v = 2 * Double.pi * (Double(y) + 0.5) / Double(currentSize)
+        return point(u: u, v: v) + normal(u: u, v: v) * 0.12
     }
 
     // MARK: - Rebuild
@@ -80,6 +105,7 @@ final class TorusScene {
         }
         addQubits(size: size)
         addLogicalLoops(size: size)
+        addBraidAnyons()
 
         scene.rootNode.addChildNode(dynamicNode)
 
@@ -88,7 +114,7 @@ final class TorusScene {
     }
 
     private func addTorusSurface() {
-        let torus = SCNTorus(ringRadius: CGFloat(majorRadius), pipeRadius: CGFloat(minorRadius))
+        let torus = SCNTorus(ringRadius: CGFloat(Self.majorRadius), pipeRadius: CGFloat(Self.minorRadius))
         torus.ringSegmentCount = 128
         torus.pipeSegmentCount = 64
 
@@ -111,23 +137,26 @@ final class TorusScene {
 
         for j in 0..<size {
             let v = 2 * Double.pi * Double(j) / Double(size)
-            let torus = SCNTorus(ringRadius: CGFloat(majorRadius + minorRadius * cos(v)), pipeRadius: 0.004)
+            let torus = SCNTorus(
+                ringRadius: CGFloat(Self.majorRadius + Self.minorRadius * cos(v)),
+                pipeRadius: 0.004
+            )
             torus.ringSegmentCount = 256
             torus.pipeSegmentCount = 6
             torus.materials = [material]
             let node = SCNNode(geometry: torus)
-            node.position = SCNVector3(0, CGFloat(minorRadius * sin(v)), 0)
+            node.position = SCNVector3(0, CGFloat(Self.minorRadius * sin(v)), 0)
             scene.rootNode.addChildNode(node)
         }
 
         for i in 0..<size {
             let u = 2 * Double.pi * Double(i) / Double(size)
-            let torus = SCNTorus(ringRadius: CGFloat(minorRadius), pipeRadius: 0.004)
+            let torus = SCNTorus(ringRadius: CGFloat(Self.minorRadius), pipeRadius: 0.004)
             torus.ringSegmentCount = 128
             torus.pipeSegmentCount = 6
             torus.materials = [material]
             let node = SCNNode(geometry: torus)
-            node.simdPosition = SIMD3<Float>(Float(majorRadius * cos(u)), 0, Float(majorRadius * sin(u)))
+            node.simdPosition = SIMD3<Float>(Float(Self.majorRadius * cos(u)), 0, Float(Self.majorRadius * sin(u)))
             node.simdOrientation = simd_quatf(
                 from: SIMD3<Float>(0, 1, 0),
                 to: SIMD3<Float>(Float(-sin(u)), 0, Float(cos(u)))
@@ -182,26 +211,26 @@ final class TorusScene {
     }
 
     private func uLoop(v: Double, material: SCNMaterial) -> SCNNode {
-        let radius = majorRadius + (minorRadius + logicalOffset) * cos(v)
+        let radius = Self.majorRadius + (Self.minorRadius + logicalOffset) * cos(v)
         let torus = SCNTorus(ringRadius: CGFloat(radius), pipeRadius: 0.028)
         torus.ringSegmentCount = 256
         torus.pipeSegmentCount = 8
         torus.materials = [material]
 
         let node = SCNNode(geometry: torus)
-        node.position = SCNVector3(0, CGFloat((minorRadius + logicalOffset) * sin(v)), 0)
+        node.position = SCNVector3(0, CGFloat((Self.minorRadius + logicalOffset) * sin(v)), 0)
         scene.rootNode.addChildNode(node)
         return node
     }
 
     private func vLoop(u: Double, material: SCNMaterial) -> SCNNode {
-        let torus = SCNTorus(ringRadius: CGFloat(minorRadius + logicalOffset), pipeRadius: 0.028)
+        let torus = SCNTorus(ringRadius: CGFloat(Self.minorRadius + logicalOffset), pipeRadius: 0.028)
         torus.ringSegmentCount = 128
         torus.pipeSegmentCount = 8
         torus.materials = [material]
 
         let node = SCNNode(geometry: torus)
-        node.simdPosition = SIMD3<Float>(Float(majorRadius * cos(u)), 0, Float(majorRadius * sin(u)))
+        node.simdPosition = SIMD3<Float>(Float(Self.majorRadius * cos(u)), 0, Float(Self.majorRadius * sin(u)))
         node.simdOrientation = simd_quatf(
             from: SIMD3<Float>(0, 1, 0),
             to: SIMD3<Float>(Float(-sin(u)), 0, Float(cos(u)))
@@ -256,34 +285,66 @@ final class TorusScene {
             child.removeFromParentNode()
         }
 
-        let size = visualization.size
-        guard size > 0 else { return }
+        guard visualization.size > 0 else { return }
 
         for vertex in visualization.anyonVertices {
-            let x = vertex % size
-            let y = vertex / size
-            let u = 2 * Double.pi * Double(x) / Double(size)
-            let v = 2 * Double.pi * Double(y) / Double(size)
             dynamicNode.addChildNode(
-                anyonNode(at: point(u: u, v: v) + normal(u: u, v: v) * 0.12,
-                          color: TorusPalette.eAnyon)
+                anyonNode(at: vertexPosition(vertex), color: TorusPalette.eAnyon, radius: 0.09)
             )
         }
 
         for face in visualization.anyonFaces {
-            let x = face % size
-            let y = face / size
-            let u = 2 * Double.pi * (Double(x) + 0.5) / Double(size)
-            let v = 2 * Double.pi * (Double(y) + 0.5) / Double(size)
             dynamicNode.addChildNode(
-                anyonNode(at: point(u: u, v: v) + normal(u: u, v: v) * 0.12,
-                          color: TorusPalette.mAnyon)
+                anyonNode(at: facePosition(face), color: TorusPalette.mAnyon, radius: 0.09)
             )
         }
     }
 
-    private func anyonNode(at position: SIMD3<Float>, color: NSColor) -> SCNNode {
-        let sphere = SCNSphere(radius: 0.09)
+    // MARK: - Braiding
+
+    private func addBraidAnyons() {
+        braidENode = anyonNode(at: .zero, color: TorusPalette.eAnyon, radius: 0.12)
+        braidMNode = anyonNode(at: .zero, color: TorusPalette.mAnyon, radius: 0.12)
+        braidPsiNode = anyonNode(at: .zero, color: TorusPalette.both, radius: 0.13)
+        for node in [braidENode, braidMNode, braidPsiNode].compactMap({ $0 }) {
+            node.isHidden = true
+            scene.rootNode.addChildNode(node)
+        }
+    }
+
+    private func updateBraid(_ visualization: TorusVisualization) {
+        guard let eNode = braidENode, let mNode = braidMNode, let psiNode = braidPsiNode else {
+            return
+        }
+        guard let vertex = visualization.braidEVertex else {
+            eNode.isHidden = true
+            mNode.isHidden = true
+            psiNode.isHidden = true
+            return
+        }
+
+        let ePosition = vertexPosition(vertex)
+
+        SCNTransaction.begin()
+        SCNTransaction.animationDuration = 0.25
+
+        eNode.simdPosition = ePosition
+        eNode.isHidden = visualization.braidFused
+        psiNode.simdPosition = ePosition
+        psiNode.isHidden = !visualization.braidFused
+
+        if let face = visualization.braidMFace, !visualization.braidFused {
+            mNode.simdPosition = facePosition(face)
+            mNode.isHidden = false
+        } else {
+            mNode.isHidden = true
+        }
+
+        SCNTransaction.commit()
+    }
+
+    private func anyonNode(at position: SIMD3<Float>, color: NSColor, radius: CGFloat) -> SCNNode {
+        let sphere = SCNSphere(radius: radius)
         sphere.segmentCount = 16
 
         let material = SCNMaterial()

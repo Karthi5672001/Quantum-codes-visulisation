@@ -22,6 +22,8 @@ struct ToricCodeView: View {
                 errorControls
                 actionButtons
                 logicalSection
+                anyonsSection
+                inspectorSection
             }
             .padding(24)
         }
@@ -166,6 +168,116 @@ struct ToricCodeView: View {
             .foregroundStyle(active ? Color(nsColor: color) : Color.white.opacity(0.3))
     }
 
+    private var anyonsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionLabel("ANYONS")
+
+            if let braid = model.braid {
+                HStack(spacing: 8) {
+                    Text("phase")
+                    Text(braid.phase > 0 ? "+1" : "−1")
+                        .foregroundStyle(braid.phase > 0 ? Color.green : Color.orange)
+                    Spacer()
+                    miniButton("Braid") { model.animateBraid() }
+                        .disabled(model.isBraiding || braid.fused)
+                    miniButton("Fuse") { model.fuseAnyons() }
+                        .disabled(model.isBraiding || braid.fused)
+                    miniButton("Clear") { model.clearBraid() }
+                        .disabled(model.isBraiding)
+                }
+            } else {
+                miniButton("Create e/m pair") { model.startBraid() }
+            }
+
+            if let message = model.braidMessage {
+                Text(message)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Text("Braid m around e to accumulate −1 (a global phase, observable only through interference); fuse them to make ψ.")
+                .font(.system(size: 10))
+                .foregroundStyle(Color.white.opacity(0.28))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 11, design: .monospaced))
+    }
+
+    private var inspectorSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionLabel("INSPECTOR")
+
+            if let cell = model.inspectedCell {
+                HStack {
+                    Text("cell (\(cell.x), \(cell.y))")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Color.white.opacity(0.6))
+                    Spacer()
+                    miniButton("Clear") { model.clearInspector() }
+                }
+                stabilizerRow(
+                    title: "Star A",
+                    value: model.inspectedStarValue,
+                    edges: model.inspectedStarEdges
+                )
+                stabilizerRow(
+                    title: "Plaquette B",
+                    value: model.inspectedPlaquetteValue,
+                    edges: model.inspectedPlaquetteEdges
+                )
+                Text("Values are from the last error round, before correction.")
+                    .font(.system(size: 9))
+                    .foregroundStyle(Color.white.opacity(0.28))
+            } else {
+                Text("Click the torus to inspect a star or plaquette.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.white.opacity(0.28))
+            }
+        }
+    }
+
+    private func stabilizerRow(title: String, value: Int, edges: [Int]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                Spacer()
+                Text(value > 0 ? "+1" : "−1")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(value > 0 ? Color.green : Color.orange)
+            }
+            HStack(spacing: 4) {
+                ForEach(edges, id: \.self) { edge in
+                    Text(model.edgeName(edge))
+                        .font(.system(size: 9, design: .monospaced))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(
+                            Capsule().fill(Color(nsColor: edgeColor(edge)).opacity(0.22))
+                        )
+                        .foregroundStyle(Color(nsColor: edgeColor(edge)))
+                }
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color.black.opacity(0.35))
+        )
+    }
+
+    private func edgeColor(_ edge: Int) -> NSColor {
+        switch model.edgeStatus(edge) {
+        case .idle: TorusPalette.qubit
+        case .xError: TorusPalette.xError
+        case .zError: TorusPalette.zError
+        case .both: TorusPalette.both
+        case .correction: TorusPalette.correction
+        case .residual: TorusPalette.residual
+        }
+    }
+
     // MARK: - Torus panel
 
     private var torusPanel: some View {
@@ -174,7 +286,7 @@ struct ToricCodeView: View {
                 panelTitle(displayTitle)
                 Spacer()
                 if model.display == .torus {
-                    Text("\(model.qubitCount) qubits · drag to orbit")
+                    Text("\(model.qubitCount) qubits · drag to orbit · click to inspect")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(Color.white.opacity(0.3))
                 }
@@ -192,8 +304,11 @@ struct ToricCodeView: View {
 
             switch model.display {
             case .torus:
-                TorusView(visualization: model.visualization)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                TorusView(
+                    visualization: model.visualization,
+                    onInspect: { x, y in model.inspect(cellX: x, cellY: y) }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 legend
             case .qubits:
                 gridContent

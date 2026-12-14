@@ -17,7 +17,8 @@ Milestone 3 - Toric Code Lab with a stabilizer playground:
   for every physical qubit, Clifford gates, CNOT layer, toric code ground-state
   preparation, and logical X/Z operators with live logical expectations
 
-Planned: braiding/fusion demo, stabilizer inspector.
+Planned: multi-code support (surface, color and repetition codes), noise
+models, circuit-level simulation.
 
 ## Requirements
 

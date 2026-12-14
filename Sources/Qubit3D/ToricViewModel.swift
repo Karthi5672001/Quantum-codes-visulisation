@@ -19,6 +19,28 @@ enum PlaygroundGate: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+struct InspectedCell: Equatable {
+    var x: Int
+    var y: Int
+}
+
+struct BraidState: Equatable {
+    var eVertex: Int
+    var mFace: Int
+    var step: Int
+    var phase: Int
+    var fused: Bool
+}
+
+enum EdgeStatus {
+    case idle
+    case xError
+    case zError
+    case both
+    case correction
+    case residual
+}
+
 @MainActor
 final class ToricViewModel: ObservableObject {
     @Published var size = 7 {
@@ -44,6 +66,11 @@ final class ToricViewModel: ObservableObject {
     @Published private(set) var playgroundVectors: [SIMD3<Double>] = []
     @Published private(set) var logicalExpectations: [Int] = [0, 0, 0, 0]
 
+    @Published private(set) var inspectedCell: InspectedCell?
+    @Published private(set) var braid: BraidState?
+    @Published private(set) var braidMessage: String?
+    @Published private(set) var isBraiding = false
+
     private var code = ToricCode(size: 7)
     private var rng = SeededGenerator(seed: 0xC0FFEE)
     private var playground: StabilizerState
@@ -67,7 +94,10 @@ final class ToricViewModel: ObservableObject {
             anyonVertices: lastRound?.anyonVertices ?? [],
             anyonFaces: lastRound?.anyonFaces ?? [],
             showLogicalX: showLogicalX,
-            showLogicalZ: showLogicalZ
+            showLogicalZ: showLogicalZ,
+            braidEVertex: braid?.eVertex,
+            braidMFace: braid?.mFace,
+            braidFused: braid?.fused ?? false
         )
     }
 
@@ -101,6 +131,113 @@ final class ToricViewModel: ObservableObject {
 
     func reset() {
         resetCode()
+    }
+
+    // MARK: - Stabilizer inspector
+
+    func inspect(cellX: Int, cellY: Int) {
+        inspectedCell = InspectedCell(x: code.lattice.wrap(cellX), y: code.lattice.wrap(cellY))
+    }
+
+    func clearInspector() {
+        inspectedCell = nil
+    }
+
+    var inspectedStarEdges: [Int] {
+        guard let cell = inspectedCell else { return [] }
+        return code.lattice.vertexEdges(code.lattice.vertex(x: cell.x, y: cell.y))
+    }
+
+    var inspectedPlaquetteEdges: [Int] {
+        guard let cell = inspectedCell else { return [] }
+        return code.lattice.faceEdges(code.lattice.face(x: cell.x, y: cell.y))
+    }
+
+    var inspectedStarValue: Int {
+        guard let cell = inspectedCell, let round = lastRound else { return 1 }
+        return round.vertexSyndromes[code.lattice.vertex(x: cell.x, y: cell.y)] ? -1 : 1
+    }
+
+    var inspectedPlaquetteValue: Int {
+        guard let cell = inspectedCell, let round = lastRound else { return 1 }
+        return round.faceSyndromes[code.lattice.face(x: cell.x, y: cell.y)] ? -1 : 1
+    }
+
+    func edgeStatus(_ edge: Int) -> EdgeStatus {
+        guard let round = lastRound else { return .idle }
+        if round.residualX[edge] || round.residualZ[edge] { return .residual }
+        if round.correctionX[edge] || round.correctionZ[edge] { return .correction }
+        let x = round.xErrors[edge]
+        let z = round.zErrors[edge]
+        if x && z { return .both }
+        if x { return .xError }
+        if z { return .zError }
+        return .idle
+    }
+
+    func edgeName(_ edge: Int) -> String {
+        let (x, y) = code.lattice.edgeCoordinates(edge)
+        return (edge % 2 == 0 ? "h" : "v") + "\(x)\(y)"
+    }
+
+    // MARK: - Anyon braiding
+
+    func startBraid() {
+        guard !isBraiding else { return }
+        let center = code.lattice.vertex(x: size / 2, y: size / 2)
+        braid = BraidState(
+            eVertex: center,
+            mFace: code.lattice.face(x: size / 2, y: size / 2),
+            step: 0,
+            phase: 1,
+            fused: false
+        )
+        braidMessage = "m sits on the face next to e."
+    }
+
+    func animateBraid() {
+        guard braid != nil, !isBraiding else { return }
+        isBraiding = true
+        Task {
+            for _ in 0..<8 {
+                stepBraid()
+                try? await Task.sleep(for: .milliseconds(260))
+            }
+            isBraiding = false
+        }
+    }
+
+    func fuseAnyons() {
+        guard var current = braid, !current.fused else { return }
+        current.fused = true
+        braid = current
+        braidMessage = "e × m = ψ - the pair fused into one anyon."
+    }
+
+    func clearBraid() {
+        guard !isBraiding else { return }
+        braid = nil
+        braidMessage = nil
+    }
+
+    private func stepBraid() {
+        guard var current = braid, !current.fused else { return }
+        current.step += 1
+        let (vx, vy) = code.lattice.vertexCoordinates(current.eVertex)
+        let ring = [
+            (vx, vy), (vx + 1, vy), (vx + 1, vy + 1), (vx, vy + 1),
+            (vx - 1, vy + 1), (vx - 1, vy), (vx - 1, vy - 1), (vx, vy - 1),
+        ]
+        let index = current.step % ring.count
+        current.mFace = code.lattice.face(x: ring[index].0, y: ring[index].1)
+
+        if current.step % ring.count == 0 {
+            current.phase = -current.phase
+            braidMessage = "Full loop: braiding phase \(current.phase > 0 ? "+1" : "−1") (mutual semions)."
+        } else {
+            braidMessage = "m at \(index + 1)/8 around e."
+        }
+        braid = current
     }
 
     // MARK: - 98-qubit playground
@@ -192,6 +329,9 @@ final class ToricViewModel: ObservableObject {
         logicalX = [false, false]
         logicalZ = [false, false]
         logicalFailures = 0
+        inspectedCell = nil
+        braid = nil
+        braidMessage = nil
         playground = StabilizerState(qubitCount: 2 * size * size)
         refreshPlayground()
     }
