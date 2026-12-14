@@ -1,0 +1,191 @@
+import Testing
+import QubitCore
+
+private func zeros(_ count: Int) -> [Bool] { [Bool](repeating: false, count: count) }
+
+@Suite("CSS code framework")
+struct CSSCodeTests {
+    @Test("Toric code satisfies the CSS conditions")
+    func toricCSS() {
+        let code = CSSCode.toric(size: 3)
+        #expect(code.qubitCount == 18)
+        #expect(code.logicalQubitCount == 2)
+        #expect(code.xChecks.count == 9)
+        #expect(code.zChecks.count == 9)
+    }
+
+    @Test("Repetition code has one logical qubit")
+    func repetitionCSS() {
+        let code = CSSCode.repetition(size: 5)
+        #expect(code.qubitCount == 5)
+        #expect(code.logicalQubitCount == 1)
+        #expect(code.xChecks.isEmpty)
+        #expect(code.zChecks.count == 4)
+    }
+
+    @Test("Repetition decoder corrects a single bit flip")
+    func repetitionSingleError() {
+        var engine = CSSErrorCorrection(code: .repetition(size: 5))
+        var xErrors = zeros(5)
+        xErrors[2] = true
+        let round = engine.process(xErrors: xErrors, zErrors: zeros(5))
+        #expect(round.residualXQubits.isEmpty)
+        #expect(round.logicalFlips.isEmpty)
+    }
+
+    @Test("A full logical X on the repetition code is undetected")
+    func repetitionLogical() {
+        var engine = CSSErrorCorrection(code: .repetition(size: 5))
+        let xErrors = [Bool](repeating: true, count: 5)
+        let round = engine.process(xErrors: xErrors, zErrors: zeros(5))
+        #expect(round.violatedZChecks.isEmpty)
+        #expect(round.logicalFlips.x == [true])
+    }
+
+    @Test("Toric CSS engine corrects a single error")
+    func toricSingleError() {
+        var engine = CSSErrorCorrection(code: .toric(size: 3))
+        var xErrors = zeros(18)
+        xErrors[0] = true
+        let round = engine.process(xErrors: xErrors, zErrors: zeros(18))
+        #expect(round.residualXQubits.isEmpty)
+        #expect(round.logicalFlips.isEmpty)
+    }
+
+    @Test("Toric CSS engine detects a logical X loop")
+    func toricLogical() {
+        let code = CSSCode.toric(size: 3)
+        var engine = CSSErrorCorrection(code: code)
+        var xErrors = zeros(18)
+        for qubit in code.logicalX[0] {
+            xErrors[qubit] = true
+        }
+        let round = engine.process(xErrors: xErrors, zErrors: zeros(18))
+        #expect(round.violatedZChecks.isEmpty)
+        #expect(round.logicalFlips.x == [true, false])
+        #expect(round.logicalFlips.z == [false, false])
+    }
+
+    @Test("Logical error rate grows with physical error rate")
+    func monteCarlo() {
+        let code = CSSCode.toric(size: 3)
+        let low = CSSErrorCorrection.logicalErrorRate(code: code, errorRate: 0.01, rounds: 50, seed: 5)
+        let high = CSSErrorCorrection.logicalErrorRate(code: code, errorRate: 0.4, rounds: 50, seed: 5)
+        #expect(low < 0.1)
+        #expect(high > 0.5)
+        #expect(low < high)
+    }
+
+    @Test("Surface code encodes one logical qubit")
+    func surfaceCodeLogicalCount() {
+        for d in [3, 5, 7] {
+            let code = CSSCode.surface(distance: d)
+            #expect(code.qubitCount == d * d)
+            #expect(code.logicalQubitCount == 1)
+            let k = code.qubitCount
+                - rank(code.xChecks, qubitCount: d * d)
+                - rank(code.zChecks, qubitCount: d * d)
+            #expect(k == 1)
+        }
+    }
+
+    @Test("Surface code has exact distance d", arguments: [3, 5])
+    func surfaceCodeDistance(d: Int) {
+        let code = CSSCode.surface(distance: d)
+        #expect(minimumLogicalWeight(of: code, zType: true) == d)
+        #expect(minimumLogicalWeight(of: code, zType: false) == d)
+    }
+
+    @Test("Surface decoder corrects a boundary error")
+    func surfaceBoundaryError() {
+        let code = CSSCode.surface(distance: 5)
+        var engine = CSSErrorCorrection(code: code)
+        var xErrors = zeros(code.qubitCount)
+        xErrors[0] = true
+        let round = engine.process(xErrors: xErrors, zErrors: zeros(code.qubitCount))
+        #expect(round.logicalFlips.isEmpty)
+    }
+
+    @Test("Surface logical Z is detected")
+    func surfaceLogical() {
+        let code = CSSCode.surface(distance: 3)
+        var engine = CSSErrorCorrection(code: code)
+        var zErrors = zeros(code.qubitCount)
+        for qubit in code.logicalZ[0] {
+            zErrors[qubit] = true
+        }
+        let round = engine.process(xErrors: zeros(code.qubitCount), zErrors: zErrors)
+        #expect(round.violatedXChecks.isEmpty)
+        #expect(round.logicalFlips.z == [true])
+    }
+}
+
+// MARK: - Test helpers
+
+/// GF(2) rank of a set of check rows.
+private func rank(_ checks: [[Int]], qubitCount: Int) -> Int {
+    var matrix = checks.map { check in
+        (0..<qubitCount).map { check.contains($0) }
+    }
+    var rank = 0
+    for column in 0..<qubitCount {
+        guard let pivot = matrix.indices.dropFirst(rank).first(where: { matrix[$0][column] }) else {
+            continue
+        }
+        matrix.swapAt(rank, pivot)
+        for row in matrix.indices where row != rank && matrix[row][column] {
+            for c in 0..<qubitCount {
+                matrix[row][c] = matrix[row][c] != matrix[rank][c]
+            }
+        }
+        rank += 1
+    }
+    return rank
+}
+
+/// Exact minimum weight of a logical operator, by BFS over the group of
+/// (check syndrome, logical class) values. `zType` selects Z logicals.
+/// Returns nil when the group is too large to enumerate.
+private func minimumLogicalWeight(of code: CSSCode, zType: Bool) -> Int? {
+    let checks = zType ? code.xChecks : code.zChecks
+    let logicals = zType ? code.logicalX : code.logicalZ
+    let logicalCount = code.logicalQubitCount
+    let bitCount = checks.count + logicalCount
+    guard bitCount <= 18 else { return nil }
+
+    var generators: [Int] = []
+    for qubit in 0..<code.qubitCount {
+        var mask = 0
+        for (index, check) in checks.enumerated() where check.contains(qubit) {
+            mask |= 1 << index
+        }
+        for logical in 0..<logicalCount where logicals[logical].contains(qubit) {
+            mask |= 1 << (checks.count + logical)
+        }
+        generators.append(mask)
+    }
+
+    let stateCount = 1 << bitCount
+    var distance = [Int](repeating: Int.max, count: stateCount)
+    distance[0] = 0
+    var queue = [0]
+    var cursor = 0
+    while cursor < queue.count {
+        let state = queue[cursor]
+        cursor += 1
+        for generator in generators {
+            let next = state ^ generator
+            if distance[next] == Int.max {
+                distance[next] = distance[state] + 1
+                queue.append(next)
+            }
+        }
+    }
+
+    let checkMask = (1 << checks.count) - 1
+    var best = Int.max
+    for state in 0..<stateCount where state & checkMask == 0 && state & ~checkMask != 0 {
+        best = min(best, distance[state])
+    }
+    return best == Int.max ? nil : best
+}

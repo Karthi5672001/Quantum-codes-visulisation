@@ -17,8 +17,15 @@ Milestone 3 - Toric Code Lab with a stabilizer playground:
   for every physical qubit, Clifford gates, CNOT layer, toric code ground-state
   preparation, and logical X/Z operators with live logical expectations
 
-Planned: multi-code support (surface, color and repetition codes), noise
-models, circuit-level simulation.
+**CSS code framework** (`QubitCore`)
+
+- `CSSCode` with validated commutation conditions and logical operator pairs
+- Generic matching decoder and error-correction engine for graphlike codes
+- Repetition, toric, and rotated surface codes behind the same interface
+  (surface code verified at exact distance 3 and 5)
+
+Planned: color code, an app UI for choosing codes, noise models,
+circuit-level simulation.
 
 ## Requirements
 
