@@ -12,6 +12,7 @@ final class BlochSphereNode {
 
     private let shaftNode = SCNNode()
     private let headNode = SCNNode()
+    private let mixedNode = SCNNode()
     private let shaftGeometry = SCNCylinder(radius: 0.012, height: 1)
     private let headGeometry = SCNCone(topRadius: 0, bottomRadius: 0.05, height: 0.14)
 
@@ -21,6 +22,7 @@ final class BlochSphereNode {
         buildAxes()
         buildLabels(showsEquatorLabels: showsEquatorLabels)
         buildArrow()
+        buildMixedMarker()
     }
 
     func update(vector: SIMD3<Double>, animated: Bool) {
@@ -30,6 +32,7 @@ final class BlochSphereNode {
         let shouldHide = length < 0.02
         shaftNode.isHidden = shouldHide
         headNode.isHidden = shouldHide
+        mixedNode.isHidden = !shouldHide
         guard !shouldHide else { return }
 
         let direction = simd_normalize(sceneVector)
@@ -148,5 +151,22 @@ final class BlochSphereNode {
         headNode.geometry = headGeometry
         node.addChildNode(shaftNode)
         node.addChildNode(headNode)
+    }
+
+    /// A neutral center dot shown when the reduced state is maximally mixed
+    /// (an entangled qubit has no local Bloch vector to draw).
+    private func buildMixedMarker() {
+        let sphere = SCNSphere(radius: 0.04)
+        sphere.segmentCount = 16
+
+        let material = SCNMaterial()
+        material.diffuse.contents = NSColor(white: 0.8, alpha: 1)
+        material.emission.contents = NSColor(white: 0.35, alpha: 1)
+        material.lightingModel = .constant
+        sphere.materials = [material]
+
+        mixedNode.geometry = sphere
+        mixedNode.isHidden = true
+        node.addChildNode(mixedNode)
     }
 }
