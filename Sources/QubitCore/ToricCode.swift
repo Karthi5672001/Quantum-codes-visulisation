@@ -173,6 +173,31 @@ public struct ToricCode: Sendable {
         return samples
     }
 
+    /// Threshold sweep for phenomenological noise: data errors plus faulty
+    /// measurements, with `L` rounds per experiment.
+    public static func phenomenologicalThresholdSweep(
+        sizes: [Int],
+        errorRates: [Double],
+        trials: Int,
+        seed: UInt64 = 1
+    ) -> [ThresholdSample] {
+        var samples: [ThresholdSample] = []
+        for (sizeIndex, size) in sizes.enumerated() {
+            for (rateIndex, rate) in errorRates.enumerated() {
+                let logical = phenomenologicalLogicalErrorRate(
+                    size: size,
+                    dataErrorRate: rate,
+                    measurementErrorRate: rate,
+                    rounds: max(size, 3),
+                    trials: trials,
+                    seed: seed &+ UInt64(sizeIndex &* 1_000 &+ rateIndex)
+                )
+                samples.append(ThresholdSample(size: size, errorRate: rate, logicalErrorRate: logical))
+            }
+        }
+        return samples
+    }
+
     // MARK: - Syndromes
 
     public func vertexSyndromes(zErrors: [Bool]) -> [Bool] {

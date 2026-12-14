@@ -154,4 +154,16 @@ struct ToricCodeTests {
         #expect(Set(samples.map(\.size)) == [3, 5])
         #expect(samples.allSatisfy { (0...1).contains($0.logicalErrorRate) })
     }
+
+    @Test("A phenomenological threshold sweep returns one sample per point")
+    func phenomenologicalThresholdSweep() {
+        let samples = ToricCode.phenomenologicalThresholdSweep(
+            sizes: [3],
+            errorRates: [0.01, 0.05],
+            trials: 5,
+            seed: 4
+        )
+        #expect(samples.count == 2)
+        #expect(samples.allSatisfy { (0...1).contains($0.logicalErrorRate) })
+    }
 }

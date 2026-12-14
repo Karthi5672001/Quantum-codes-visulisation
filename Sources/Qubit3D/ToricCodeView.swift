@@ -331,7 +331,7 @@ struct ToricCodeView: View {
     private var thresholdContent: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Logical error rate per round vs. physical error rate, for L = 3, 5, 7.")
+                Text("Logical error rate per experiment vs. physical error rate, for L = 3, 5, 7.")
                     .font(.system(size: 11))
                     .foregroundStyle(Color.secondary)
                 Spacer()
@@ -339,6 +339,24 @@ struct ToricCodeView: View {
                     model.runThresholdSweep()
                 }
                 .disabled(model.isSweeping)
+            }
+
+            HStack(spacing: 10) {
+                Picker("Noise", selection: $model.noiseMode) {
+                    ForEach(NoiseMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 250)
+
+                Text(model.noiseMode == .codeCapacity
+                     ? "data errors only"
+                     : "data + measurement errors, L rounds")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(Color.white.opacity(0.35))
+                Spacer()
             }
 
             if model.thresholdSamples.isEmpty {
@@ -368,12 +386,21 @@ struct ToricCodeView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
-            Text("Below the threshold, growing L suppresses the logical error rate; above it, larger codes fail more often. The crossing is the threshold of this code under the matching decoder. Each point averages 200 rounds.")
+            Text(thresholdCaption)
                 .font(.system(size: 10))
                 .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
+    }
+
+    private var thresholdCaption: String {
+        switch model.noiseMode {
+        case .codeCapacity:
+            "Below the threshold, growing L suppresses the logical error rate; above it, larger codes fail more often. Each point averages 200 rounds of data errors, decoded with Union-Find."
+        case .phenomenological:
+            "Same crossing with faulty measurements: each experiment runs L rounds with data errors and noisy stabilizer outcomes, decoded in space-time. Each point averages 100 experiments."
+        }
     }
 
     private var legend: some View {

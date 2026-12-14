@@ -9,6 +9,13 @@ enum ToricDisplay: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum NoiseMode: String, CaseIterable, Identifiable {
+    case codeCapacity = "Code capacity"
+    case phenomenological = "Measurement noise"
+
+    var id: String { rawValue }
+}
+
 /// Clifford gates available in the 98-qubit playground.
 enum PlaygroundGate: String, CaseIterable, Identifiable {
     case h = "H"
@@ -61,6 +68,12 @@ final class ToricViewModel: ObservableObject {
     @Published private(set) var logicalFailures = 0
     @Published private(set) var thresholdSamples: [ToricCode.ThresholdSample] = []
     @Published private(set) var isSweeping = false
+    @Published var noiseMode: NoiseMode = .codeCapacity {
+        didSet {
+            guard noiseMode != oldValue else { return }
+            thresholdSamples = []
+        }
+    }
 
     @Published var selectedGate: PlaygroundGate = .h
     @Published private(set) var playgroundVectors: [SIMD3<Double>] = []
@@ -111,18 +124,28 @@ final class ToricViewModel: ObservableObject {
         logicalFailures = code.logicalFailures
     }
 
-    func runThresholdSweep(rounds: Int = 200) {
+    func runThresholdSweep() {
         guard !isSweeping else { return }
         isSweeping = true
-        let rates = (0...16).map { Double($0) / 100.0 }
+        let mode = noiseMode
         Task {
             let samples = await Task.detached(priority: .userInitiated) {
-                ToricCode.thresholdSweep(
-                    sizes: [3, 5, 7],
-                    errorRates: rates,
-                    rounds: rounds,
-                    seed: 0xBEEF
-                )
+                switch mode {
+                case .codeCapacity:
+                    ToricCode.thresholdSweep(
+                        sizes: [3, 5, 7],
+                        errorRates: (0...16).map { Double($0) / 100.0 },
+                        rounds: 200,
+                        seed: 0xBEEF
+                    )
+                case .phenomenological:
+                    ToricCode.phenomenologicalThresholdSweep(
+                        sizes: [3, 5, 7],
+                        errorRates: (0...16).map { Double($0) * 0.005 },
+                        trials: 100,
+                        seed: 0xBEEF
+                    )
+                }
             }.value
             thresholdSamples = samples
             isSweeping = false
