@@ -6,7 +6,8 @@ A native macOS simulator that visualizes qubit states in 3D.
 
 Milestone 3 - Toric Code Lab with a stabilizer playground:
 
-- Toric code on an L x L torus (L = 3...8): 2L² physical qubits, 2 logical qubits
+- Toric code on an L x L torus (L = 3...22, up to 968 physical qubits): 2L²
+  physical qubits, 2 logical qubits
 - 3D torus view: qubits on edges, anyons on vertices/faces, logical loops,
   error/correction/residual coloring
 - Matching decoder, accumulated logical frame, Monte Carlo logical error rate

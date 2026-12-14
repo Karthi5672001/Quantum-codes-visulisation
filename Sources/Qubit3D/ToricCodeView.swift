@@ -50,16 +50,15 @@ struct ToricCodeView: View {
             HStack {
                 Text("Size L")
                 Spacer()
-                Text("\(model.size) × \(model.size)")
+                Picker("Size L", selection: $model.size) {
+                    ForEach(3...22, id: \.self) { size in
+                        Text("\(size)").tag(size)
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .frame(width: 80)
             }
-            Slider(
-                value: Binding(
-                    get: { Double(model.size) },
-                    set: { model.size = Int($0.rounded()) }
-                ),
-                in: 3...8,
-                step: 1
-            )
             infoRow("Physical qubits", "\(model.qubitCount)")
             infoRow("Logical qubits", "2")
         }

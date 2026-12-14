@@ -107,4 +107,27 @@ struct QuantumStateTests {
         }
         #expect(close(state.totalProbability, 1))
     }
+
+    @Test("Measurement of |0> is deterministic")
+    func deterministicSampling() {
+        let state = QuantumState(qubitCount: 2)
+        var rng = SeededGenerator(seed: 1)
+        for _ in 0..<10 {
+            #expect(state.sampleBasisState(using: &rng) == 0)
+        }
+    }
+
+    @Test("Measurement sampling follows the Born rule")
+    func sampling() {
+        var state = QuantumState(qubitCount: 1)
+        state.apply(.h, to: 0)
+        var rng = SeededGenerator(seed: 9)
+        var counts = [0, 0]
+        for _ in 0..<200 {
+            counts[state.sampleBasisState(using: &rng)] += 1
+        }
+        #expect(counts[0] + counts[1] == 200)
+        #expect(counts[0] > 50)
+        #expect(counts[1] > 50)
+    }
 }

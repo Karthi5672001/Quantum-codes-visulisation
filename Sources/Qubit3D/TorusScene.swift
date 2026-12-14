@@ -75,7 +75,9 @@ final class TorusScene {
         currentSize = size
 
         addTorusSurface()
-        addLatticeLines(size: size)
+        if size <= 12 {
+            addLatticeLines(size: size)
+        }
         addQubits(size: size)
         addLogicalLoops(size: size)
 
@@ -136,6 +138,7 @@ final class TorusScene {
 
     private func addQubits(size: Int) {
         qubitNodes = []
+        let markerRadius: CGFloat = size <= 8 ? 0.04 : (size <= 14 ? 0.03 : 0.022)
         for edge in 0..<(2 * size * size) {
             let cell = edge / 2
             let x = cell % size
@@ -151,7 +154,7 @@ final class TorusScene {
                 v = 2 * Double.pi * (Double(y) + 0.5) / Double(size)
             }
 
-            let sphere = SCNSphere(radius: 0.04)
+            let sphere = SCNSphere(radius: markerRadius)
             sphere.segmentCount = 10
 
             let material = SCNMaterial()

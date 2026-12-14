@@ -71,6 +71,18 @@ public struct QuantumState: Sendable {
         amplitudes.reduce(0) { $0 + $1.magnitudeSquared }
     }
 
+    /// Samples a computational-basis measurement outcome according to the
+    /// Born rule. Does not modify the state.
+    public func sampleBasisState(using rng: inout SeededGenerator) -> Int {
+        let threshold = Double.random(in: 0..<1, using: &rng)
+        var cumulative = 0.0
+        for (index, amplitude) in amplitudes.enumerated() {
+            cumulative += amplitude.magnitudeSquared
+            if threshold < cumulative { return index }
+        }
+        return dimension - 1
+    }
+
     /// The reduced Bloch vector `(⟨X⟩, ⟨Y⟩, ⟨Z⟩)` for one qubit.
     ///
     /// The length is 1 for a pure local state and 0 for a maximally mixed one.
