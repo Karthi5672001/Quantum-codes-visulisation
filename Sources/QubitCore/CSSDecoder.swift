@@ -23,7 +23,7 @@ public struct CSSMatchDecoder: Sendable {
     /// Correction for X errors, from the violated Z checks.
     public func correctX(xErrors: [Bool]) -> [Bool] {
         let defects = Self.syndromes(checks: code.zChecks, errors: xErrors)
-        return match(
+        return UnionFindDecoder.decode(
             defects: defects,
             adjacency: zAdjacency,
             boundaryNode: zBoundaryNode,
@@ -34,7 +34,7 @@ public struct CSSMatchDecoder: Sendable {
     /// Correction for Z errors, from the violated X checks.
     public func correctZ(zErrors: [Bool]) -> [Bool] {
         let defects = Self.syndromes(checks: code.xChecks, errors: zErrors)
-        return match(
+        return UnionFindDecoder.decode(
             defects: defects,
             adjacency: xAdjacency,
             boundaryNode: xBoundaryNode,
@@ -78,55 +78,6 @@ public struct CSSMatchDecoder: Sendable {
         return (adjacency, boundary)
     }
 
-    /// Greedy nearest-neighbour matching by BFS, including the boundary node.
-    private func match(
-        defects: [Bool],
-        adjacency: [[(node: Int, qubit: Int)]],
-        boundaryNode: Int,
-        qubitCount: Int
-    ) -> [Bool] {
-        var correction = [Bool](repeating: false, count: qubitCount)
-        var pending = defects.indices.filter { defects[$0] }
-
-        while let start = pending.first {
-            var visited: [Int: (previous: Int, qubit: Int)] = [start: (start, -1)]
-            var queue = [start]
-            var cursor = 0
-            var target: Int?
-
-            while cursor < queue.count, target == nil {
-                let node = queue[cursor]
-                cursor += 1
-                for (next, qubit) in adjacency[node] where visited[next] == nil {
-                    visited[next] = (node, qubit)
-                    if next == boundaryNode || pending.contains(next) {
-                        target = next
-                        break
-                    }
-                    queue.append(next)
-                }
-            }
-
-            guard let found = target else { break }
-
-            var node = found
-            while node != start {
-                let (previous, qubit) = visited[node]!
-                if qubit >= 0 {
-                    correction[qubit].toggle()
-                }
-                node = previous
-            }
-
-            // Sorted removal keeps matching deterministic across runs.
-            pending.removeAll { $0 == start }
-            if found != boundaryNode {
-                pending.removeAll { $0 == found }
-            }
-        }
-
-        return correction
-    }
 }
 
 /// One snapshot of a CSS error-correction round, ready for visualization.

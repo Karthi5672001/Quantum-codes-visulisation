@@ -81,18 +81,18 @@ public struct ToricCode: Sendable {
         let faceSyndromes = self.faceSyndromes(xErrors: xErrors)
 
         // Z errors create vertex defects, X errors create face defects.
-        let correctionZ = match(defects: vertexSyndromes, nodeCount: lattice.vertexCount) { vertex in
-            lattice.vertexEdges(vertex).map { edge in
-                let (a, b) = lattice.edgeVertices(edge)
-                return (node: a == vertex ? b : a, qubit: edge)
-            }
-        }
-        let correctionX = match(defects: faceSyndromes, nodeCount: lattice.faceCount) { face in
-            lattice.faceEdges(face).map { edge in
-                let (a, b) = lattice.edgeFaces(edge)
-                return (node: a == face ? b : a, qubit: edge)
-            }
-        }
+        let correctionZ = UnionFindDecoder.decode(
+            defects: vertexSyndromes,
+            adjacency: Self.vertexMatchingGraph(lattice),
+            boundaryNode: nil,
+            qubitCount: lattice.qubitCount
+        )
+        let correctionX = UnionFindDecoder.decode(
+            defects: faceSyndromes,
+            adjacency: Self.faceMatchingGraph(lattice),
+            boundaryNode: nil,
+            qubitCount: lattice.qubitCount
+        )
 
         let residualX = xor(xErrors, correctionX)
         let residualZ = xor(zErrors, correctionZ)
@@ -187,49 +187,26 @@ public struct ToricCode: Sendable {
         }
     }
 
-    // MARK: - Decoder
+    // MARK: - Decoder graphs
 
-    /// Greedy nearest-neighbour matching: repeatedly pair a defect with its
-    /// closest partner via BFS and toggle that path into the correction.
-    private func match(
-        defects: [Bool],
-        nodeCount: Int,
-        neighbors: (Int) -> [(node: Int, qubit: Int)]
-    ) -> [Bool] {
-        var correction = [Bool](repeating: false, count: lattice.qubitCount)
-        var pending = Set(defects.indices.filter { defects[$0] })
-
-        while let start = pending.first {
-            var visited: [Int: (previous: Int, qubit: Int)] = [start: (start, -1)]
-            var queue = [start]
-            var cursor = 0
-            var target: Int?
-
-            while cursor < queue.count, target == nil {
-                let node = queue[cursor]
-                cursor += 1
-                for (next, qubit) in neighbors(node) where visited[next] == nil {
-                    visited[next] = (node, qubit)
-                    if pending.contains(next) {
-                        target = next
-                        break
-                    }
-                    queue.append(next)
-                }
+    /// Matching graph for vertex defects: vertices are nodes, qubits are edges.
+    static func vertexMatchingGraph(_ lattice: ToricLattice) -> [[(node: Int, qubit: Int)]] {
+        (0..<lattice.vertexCount).map { vertex in
+            lattice.vertexEdges(vertex).map { edge in
+                let (a, b) = lattice.edgeVertices(edge)
+                return (node: a == vertex ? b : a, qubit: edge)
             }
-
-            guard let found = target else { break }
-            var node = found
-            while node != start {
-                let (previous, qubit) = visited[node]!
-                correction[qubit].toggle()
-                node = previous
-            }
-            pending.remove(start)
-            pending.remove(found)
         }
+    }
 
-        return correction
+    /// Matching graph for face defects: faces are nodes, qubits are edges.
+    static func faceMatchingGraph(_ lattice: ToricLattice) -> [[(node: Int, qubit: Int)]] {
+        (0..<lattice.faceCount).map { face in
+            lattice.faceEdges(face).map { edge in
+                let (a, b) = lattice.edgeFaces(edge)
+                return (node: a == face ? b : a, qubit: edge)
+            }
+        }
     }
 
     // MARK: - Helpers

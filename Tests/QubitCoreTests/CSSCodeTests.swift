@@ -127,6 +127,26 @@ struct CSSCodeTests {
         #expect(minimumLogicalWeight(of: code, zType: true) == 3)
         #expect(minimumLogicalWeight(of: code, zType: false) == 3)
     }
+
+    @Test("Union-Find corrections always match the syndrome")
+    func unionFindValidity() {
+        let code = CSSCode.surface(distance: 5)
+        let decoder = CSSMatchDecoder(code: code)
+        var rng = SeededGenerator(seed: 3)
+
+        for _ in 0..<20 {
+            var xErrors = [Bool](repeating: false, count: code.qubitCount)
+            for qubit in 0..<code.qubitCount where Bool.random(using: &rng) {
+                xErrors[qubit] = true
+            }
+
+            let correction = decoder.correctX(xErrors: xErrors)
+            let residual = zip(xErrors, correction).map { $0 != $1 }
+            for check in code.zChecks {
+                #expect(check.reduce(false) { $0 != residual[$1] } == false)
+            }
+        }
+    }
 }
 
 // MARK: - Test helpers
