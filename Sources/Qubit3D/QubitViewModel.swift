@@ -17,10 +17,18 @@ final class QubitViewModel: ObservableObject {
             guard qubitCount != oldValue else { return }
             selectedQubit = min(selectedQubit, qubitCount - 1)
             state = QuantumState(qubitCount: qubitCount)
+            measurementCounts = []
         }
     }
 
     @Published var selectedQubit = 0
+
+    @Published var depolarizingRate = 0.0
+    @Published var t1Gamma = 0.0
+    @Published var t2Gamma = 0.0
+    @Published private(set) var measurementCounts: [Int] = []
+
+    private var rng = SeededGenerator(seed: 0xACE5)
 
     var blochVectors: [SIMD3<Double>] {
         (0..<qubitCount).map { state.blochVector(of: $0) }
@@ -46,16 +54,44 @@ final class QubitViewModel: ObservableObject {
 
     func apply(_ gate: Gate) {
         state.apply(gate, to: selectedQubit)
+        applyNoise(to: selectedQubit)
+        measurementCounts = []
     }
 
     func applyCNOT() {
         guard qubitCount > 1 else { return }
         state.applyControlled(.x, control: selectedQubit, target: partnerQubit)
+        applyNoise(to: selectedQubit)
+        applyNoise(to: partnerQubit)
+        measurementCounts = []
     }
 
     func applyCZ() {
         guard qubitCount > 1 else { return }
         state.applyControlled(.z, control: selectedQubit, target: partnerQubit)
+        applyNoise(to: selectedQubit)
+        applyNoise(to: partnerQubit)
+        measurementCounts = []
+    }
+
+    func measure(shots: Int = 1000) {
+        var counts = [Int](repeating: 0, count: state.dimension)
+        for _ in 0..<shots {
+            counts[state.sampleBasisState(using: &rng)] += 1
+        }
+        measurementCounts = counts
+    }
+
+    private func applyNoise(to qubit: Int) {
+        if depolarizingRate > 0 {
+            state.applyDepolarizing(depolarizingRate, to: qubit, using: &rng)
+        }
+        if t1Gamma > 0 {
+            state.applyAmplitudeDamping(t1Gamma, to: qubit, using: &rng)
+        }
+        if t2Gamma > 0 {
+            state.applyPhaseDamping(t2Gamma, to: qubit, using: &rng)
+        }
     }
 
     func prepareBellState() {
@@ -70,5 +106,6 @@ final class QubitViewModel: ObservableObject {
 
     func reset() {
         state = QuantumState(qubitCount: qubitCount)
+        measurementCounts = []
     }
 }

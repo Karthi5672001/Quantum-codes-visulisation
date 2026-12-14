@@ -6,7 +6,7 @@ import Foundation
 /// `|q1 q0⟩` maps to index `q1 * 2 + q0`.
 public struct QuantumState: Sendable {
     public let qubitCount: Int
-    public private(set) var amplitudes: [Complex]
+    public internal(set) var amplitudes: [Complex]
 
     /// The all-zero state `|0...0⟩`.
     public init(qubitCount: Int) {

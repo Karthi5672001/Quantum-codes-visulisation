@@ -27,6 +27,8 @@ struct QubitLabView: View {
                 registerControls
                 gateGrid
                 entanglingGates
+                noiseSection
+                measurementSection
                 readout
                 resetButton
             }
@@ -149,6 +151,77 @@ struct QubitLabView: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(Color.white.opacity(0.12), lineWidth: 1)
         )
+    }
+
+    private var noiseSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionLabel("NOISE · AFTER EACH GATE")
+            noiseSlider("Depolarizing", value: $model.depolarizingRate)
+            noiseSlider("T1 damping γ", value: $model.t1Gamma)
+            noiseSlider("T2 dephasing γ", value: $model.t2Gamma)
+            Text("Sampled as a single quantum trajectory on the active qubit.")
+                .font(.system(size: 10))
+                .foregroundStyle(Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func noiseSlider(_ label: String, value: Binding<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(label)
+                Spacer()
+                Text(String(format: "%.2f", value.wrappedValue))
+            }
+            Slider(value: value, in: 0...1, step: 0.05)
+        }
+        .font(.system(size: 12, design: .monospaced))
+        .foregroundStyle(Color.white.opacity(0.8))
+    }
+
+    private var measurementSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionLabel("MEASUREMENT")
+            Button {
+                model.measure()
+            } label: {
+                Text("Sample 1000 shots")
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .frame(maxWidth: .infinity, minHeight: 30)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.white.opacity(0.8))
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.white.opacity(0.05))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            )
+
+            if !model.measurementCounts.isEmpty {
+                let maxCount = model.measurementCounts.max() ?? 1
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(model.measurementCounts.enumerated()), id: \.offset) { index, count in
+                        if count > 0 {
+                            HStack(spacing: 8) {
+                                Text("|\(model.state.bitString(ofBasisState: index))⟩")
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(Color.white.opacity(0.7))
+                                    .frame(width: 48, alignment: .leading)
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(Color.cyan.opacity(0.7))
+                                    .frame(width: max(2, CGFloat(count) / CGFloat(maxCount) * 100), height: 8)
+                                Text("\(count)")
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(Color.white.opacity(0.5))
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var readout: some View {
