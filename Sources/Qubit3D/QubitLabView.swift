@@ -326,8 +326,90 @@ struct QubitLabView: View {
             .padding(.top, 14)
 
             RegisterView(vectors: model.blochVectors)
-                .frame(height: 240)
+                .frame(height: 210)
+
+            circuitStrip
         }
+    }
+
+    private var circuitStrip: some View {
+        VStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5) {
+                    if model.operations.isEmpty {
+                        Text("Apply gates to build a circuit.")
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(Color.white.opacity(0.3))
+                    } else {
+                        ForEach(Array(model.operations.enumerated()), id: \.element.id) { index, operation in
+                            circuitChip(operation, applied: index < model.cursor)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 26)
+            }
+
+            HStack(spacing: 8) {
+                transportButton("backward.end.fill") { model.jumpToStart() }
+                transportButton("backward.fill") { model.stepBackward() }
+                transportButton(model.isPlaying ? "pause.fill" : "play.fill") { model.togglePlay() }
+                transportButton("forward.fill") { model.stepForward() }
+                transportButton("forward.end.fill") { model.jumpToEnd() }
+
+                Spacer()
+
+                Text("step \(model.cursor)/\(model.operations.count)")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(Color.white.opacity(0.4))
+
+                Button {
+                    model.reset()
+                } label: {
+                    Text("clear")
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .padding(.horizontal, 7)
+                        .frame(height: 20)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.white.opacity(0.5))
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(Color.white.opacity(0.05))
+                )
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.vertical, 10)
+        .overlay(alignment: .top) {
+            Divider().overlay(Color.white.opacity(0.06))
+        }
+    }
+
+    private func circuitChip(_ operation: CircuitOperation, applied: Bool) -> some View {
+        Text(operation.label)
+            .font(.system(size: 9, weight: .medium, design: .monospaced))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(applied ? Color.cyan.opacity(0.22) : Color.white.opacity(0.05))
+            )
+            .foregroundStyle(applied ? Color.cyan : Color.white.opacity(0.35))
+    }
+
+    private func transportButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .semibold))
+                .frame(width: 26, height: 22)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.white.opacity(0.75))
+        .background(
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(Color.white.opacity(0.05))
+        )
     }
 
     private var qSpherePanel: some View {
