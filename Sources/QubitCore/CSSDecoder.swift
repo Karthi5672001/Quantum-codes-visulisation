@@ -104,21 +104,44 @@ public struct CSSRound: Sendable {
     public var violatedZChecks: [Int] { zCheckSyndromes.indices.filter { zCheckSyndromes[$0] } }
 }
 
-/// Runs repeated error-correction rounds on any graphlike CSS code while
-/// accumulating the logical Pauli frame.
+/// The decoder used by the CSS error-correction engine.
+public enum CSSDecoderKind: Sendable {
+    /// Syndrome matching; only valid for graphlike codes.
+    case matching(CSSMatchDecoder)
+    /// Belief propagation + OSD; works for any CSS code.
+    case beliefPropagation(BPOSDDecoder)
+}
+
+/// Runs repeated error-correction rounds on any CSS code while accumulating
+/// the logical Pauli frame.
 public struct CSSErrorCorrection: Sendable {
     public let code: CSSCode
-    private let decoder: CSSMatchDecoder
+    private let decoder: CSSDecoderKind
     public private(set) var logicalX: [Bool]
     public private(set) var logicalZ: [Bool]
     public private(set) var logicalFailures: Int
 
-    public init(code: CSSCode) {
+    public init(code: CSSCode, prior: Double = 0.05) {
         self.code = code
-        decoder = CSSMatchDecoder(code: code)
+        decoder = Self.isGraphlike(code)
+            ? .matching(CSSMatchDecoder(code: code))
+            : .beliefPropagation(BPOSDDecoder(code: code, prior: prior))
         logicalX = [Bool](repeating: false, count: code.logicalQubitCount)
         logicalZ = [Bool](repeating: false, count: code.logicalQubitCount)
         logicalFailures = 0
+    }
+
+    /// A code is graphlike when every qubit touches at most two checks of each
+    /// type, which is what matching requires.
+    public static func isGraphlike(_ code: CSSCode) -> Bool {
+        for qubit in 0..<code.qubitCount {
+            let zCount = code.zChecks.reduce(0) { $0 + ($1.contains(qubit) ? 1 : 0) }
+            let xCount = code.xChecks.reduce(0) { $0 + ($1.contains(qubit) ? 1 : 0) }
+            if zCount > 2 || xCount > 2 {
+                return false
+            }
+        }
+        return true
     }
 
     public mutating func reset() {
@@ -133,8 +156,16 @@ public struct CSSErrorCorrection: Sendable {
         let xCheckSyndromes = Self.syndromes(checks: code.xChecks, errors: zErrors)
         let zCheckSyndromes = Self.syndromes(checks: code.zChecks, errors: xErrors)
 
-        let correctionX = decoder.correctX(xErrors: xErrors)
-        let correctionZ = decoder.correctZ(zErrors: zErrors)
+        let correctionX: [Bool]
+        let correctionZ: [Bool]
+        switch decoder {
+        case .matching(let matching):
+            correctionX = matching.correctX(xErrors: xErrors)
+            correctionZ = matching.correctZ(zErrors: zErrors)
+        case .beliefPropagation(let bposd):
+            correctionX = bposd.correctX(xErrors: xErrors)
+            correctionZ = bposd.correctZ(zErrors: zErrors)
+        }
 
         let residualX = Self.xor(xErrors, correctionX)
         let residualZ = Self.xor(zErrors, correctionZ)
