@@ -2,6 +2,8 @@
 
 A native macOS simulator that visualizes qubit states in 3D.
 
+See [Docs/GUIDE.md](Docs/GUIDE.md) for a tour of every component.
+
 ## Status
 
 Milestone 3 - Toric Code Lab with a stabilizer playground:
