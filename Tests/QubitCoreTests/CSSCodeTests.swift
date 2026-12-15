@@ -175,8 +175,7 @@ struct UnionFindDecoderTests {
     }
 
     @Test("Weighted corrections still match the syndrome")
-    func weightedValidity() {
-        // Ring of 8 checks; edge q connects check q and q+1.
+    func weightedValidity() {        // Ring of 8 checks; edge q connects check q and q+1.
         var adjacency = [[(node: Int, qubit: Int)]](repeating: [], count: 8)
         var weights = [Double](repeating: 0, count: 8)
         var rng = SeededGenerator(seed: 7)
@@ -206,6 +205,59 @@ struct UnionFindDecoderTests {
         for qubit in 0..<8 where correction[qubit] {
             syndrome[qubit].toggle()
             syndrome[(qubit + 1) % 8].toggle()
+        }
+        #expect(syndrome == defects)
+    }
+
+    @Test("Exact matching finds the optimal pairing")
+    func exactOptimality() {
+        // Path 0-1-2-3-4-5, unit weights, defects at 0, 2, 3 and 5.
+        // Optimal pairing: 0-2 and 3-5, total cost 4.
+        var adjacency = [[(node: Int, qubit: Int)]](repeating: [], count: 6)
+        for qubit in 0..<5 {
+            adjacency[qubit].append((qubit + 1, qubit))
+            adjacency[qubit + 1].append((qubit, qubit))
+        }
+        var defects = [Bool](repeating: false, count: 6)
+        for node in [0, 2, 3, 5] {
+            defects[node] = true
+        }
+
+        let correction = UnionFindDecoder.decode(
+            defects: defects,
+            adjacency: adjacency,
+            boundaryNode: nil,
+            qubitCount: 5,
+            weights: [Double](repeating: 1, count: 5)
+        )
+        #expect(correction.filter { $0 }.count == 4)
+    }
+
+    @Test("Large defect sets fall back to Union-Find with a valid syndrome")
+    func largeDefectFallback() {
+        var adjacency = [[(node: Int, qubit: Int)]](repeating: [], count: 40)
+        for qubit in 0..<40 {
+            let a = qubit
+            let b = (qubit + 1) % 40
+            adjacency[a].append((b, qubit))
+            adjacency[b].append((a, qubit))
+        }
+        var defects = [Bool](repeating: false, count: 40)
+        for node in 0..<18 {
+            defects[node] = true
+        }
+
+        let correction = UnionFindDecoder.decode(
+            defects: defects,
+            adjacency: adjacency,
+            boundaryNode: nil,
+            qubitCount: 40
+        )
+
+        var syndrome = [Bool](repeating: false, count: 40)
+        for qubit in 0..<40 where correction[qubit] {
+            syndrome[qubit].toggle()
+            syndrome[(qubit + 1) % 40].toggle()
         }
         #expect(syndrome == defects)
     }

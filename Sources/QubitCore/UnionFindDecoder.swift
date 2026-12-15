@@ -1,9 +1,12 @@
-/// A near-optimal Union-Find decoder for graphlike matching problems.
+/// Decoder for graphlike matching problems.
 ///
-/// Clusters grow around defects until each is neutral (even defect parity, or
-/// connected to the boundary), then each cluster's spanning tree is peeled to
-/// leave a correction that pairs the defects up.
+/// Small defect sets are matched optimally with a bitmask DP over shortest
+/// paths (exact minimum-weight matching). Larger sets fall back to the
+/// Union-Find heuristic, which grows clusters and peels them.
 public enum UnionFindDecoder {
+    /// Maximum defect count for exact matching.
+    public static let exactMatchingLimit = 12
+
     /// - Parameters:
     ///   - defects: one flag per check node.
     ///   - adjacency: per check node, the neighbouring checks and the qubit
@@ -12,8 +15,6 @@ public enum UnionFindDecoder {
     ///   - boundaryNode: optional extra node standing for the code boundary.
     ///   - qubitCount: number of physical qubits.
     ///   - weights: optional per-qubit edge weights (lower is more likely).
-    ///     Clusters grow one weight layer at a time; with no weights every
-    ///     edge has weight 1 and growth is uniform.
     /// - Returns: a correction whose syndrome matches the defects.
     public static func decode(
         defects: [Bool],
@@ -21,6 +22,160 @@ public enum UnionFindDecoder {
         boundaryNode: Int?,
         qubitCount: Int,
         weights: [Double]? = nil
+    ) -> [Bool] {
+        if let exact = exactMatching(
+            defects: defects,
+            adjacency: adjacency,
+            boundaryNode: boundaryNode,
+            qubitCount: qubitCount,
+            weights: weights
+        ) {
+            return exact
+        }
+        return unionFindMatching(
+            defects: defects,
+            adjacency: adjacency,
+            boundaryNode: boundaryNode,
+            qubitCount: qubitCount,
+            weights: weights
+        )
+    }
+
+    // MARK: - Exact matching (small defect sets)
+
+    /// Minimum-weight perfect matching over the metric closure of the defect
+    /// set, solved by bitmask DP. Returns nil when there are too many defects
+    /// or the graph is too large to enumerate.
+    private static func exactMatching(
+        defects: [Bool],
+        adjacency: [[(node: Int, qubit: Int)]],
+        boundaryNode: Int?,
+        qubitCount: Int,
+        weights: [Double]?
+    ) -> [Bool]? {
+        let defectNodes = defects.indices.filter { defects[$0] }
+        let count = defectNodes.count
+        if count == 0 {
+            return [Bool](repeating: false, count: qubitCount)
+        }
+        guard count <= exactMatchingLimit else { return nil }
+
+        let nodeCount = adjacency.count
+        let hasBoundary = boundaryNode != nil
+        let targetCount = count + (hasBoundary ? 1 : 0)
+        let graphNodeCount = nodeCount + (hasBoundary ? 1 : 0)
+
+        // Shortest paths from every defect (O(V^2) Dijkstra, V is small).
+        var distances = [[Double]](
+            repeating: [Double](repeating: .infinity, count: targetCount),
+            count: count
+        )
+        var parents = [[(node: Int, qubit: Int)]]()
+
+        for (sourceIndex, source) in defectNodes.enumerated() {
+            var distance = [Double](repeating: .infinity, count: graphNodeCount)
+            var parent = [(node: Int, qubit: Int)](repeating: (-1, -1), count: graphNodeCount)
+            var visited = [Bool](repeating: false, count: graphNodeCount)
+            distance[source] = 0
+
+            for _ in 0..<graphNodeCount {
+                var current = -1
+                for node in 0..<graphNodeCount where !visited[node] && distance[node] < .infinity {
+                    if current == -1 || distance[node] < distance[current] {
+                        current = node
+                    }
+                }
+                guard current >= 0 else { break }
+                visited[current] = true
+                guard current < nodeCount else { continue }
+
+                for (next, qubit) in adjacency[current] {
+                    let candidate = distance[current] + (weights?[qubit] ?? 1)
+                    if candidate < distance[next] {
+                        distance[next] = candidate
+                        parent[next] = (current, qubit)
+                    }
+                }
+            }
+
+            parents.append(parent)
+            for (targetIndex, target) in defectNodes.enumerated() where targetIndex != sourceIndex {
+                distances[sourceIndex][targetIndex] = distance[target]
+            }
+            if let boundaryNode {
+                distances[sourceIndex][count] = distance[boundaryNode]
+            }
+        }
+
+        // Bitmask DP: pair the lowest remaining defect with each candidate.
+        let stateCount = 1 << count
+        var best = [Double](repeating: .infinity, count: stateCount)
+        var choice = [Int](repeating: -1, count: stateCount)
+        best[0] = 0
+
+        for mask in 1..<stateCount {
+            let firstBit = mask & -mask
+            let first = firstBit.trailingZeroBitCount
+            let rest = mask ^ firstBit
+
+            var partnerMask = rest
+            while partnerMask != 0 {
+                let bit = partnerMask & -partnerMask
+                let partner = bit.trailingZeroBitCount
+                partnerMask ^= bit
+
+                let cost = best[rest ^ bit] + distances[first][partner]
+                if cost < best[mask] {
+                    best[mask] = cost
+                    choice[mask] = partner
+                }
+            }
+
+            if hasBoundary {
+                let cost = best[rest] + distances[first][count]
+                if cost < best[mask] {
+                    best[mask] = cost
+                    choice[mask] = count
+                }
+            }
+        }
+
+        guard choice[stateCount - 1] >= 0 else { return nil }
+
+        // Reconstruct pairs and XOR their shortest paths together.
+        var correction = [Bool](repeating: false, count: qubitCount)
+        var mask = stateCount - 1
+        while mask != 0 {
+            let firstBit = mask & -mask
+            let first = firstBit.trailingZeroBitCount
+            let partner = choice[mask]
+            guard partner >= 0 else { return nil }
+
+            let rest = mask ^ firstBit
+            let endpoint = partner == count ? (boundaryNode ?? -1) : defectNodes[partner]
+            var node = endpoint
+            let parent = parents[first]
+            while node >= 0 && node != defectNodes[first] {
+                let step = parent[node]
+                if step.qubit >= 0 {
+                    correction[step.qubit] = true
+                }
+                node = step.node
+            }
+
+            mask = partner == count ? rest : rest ^ (1 << partner)
+        }
+        return correction
+    }
+
+    // MARK: - Union-Find matching
+
+    private static func unionFindMatching(
+        defects: [Bool],
+        adjacency: [[(node: Int, qubit: Int)]],
+        boundaryNode: Int?,
+        qubitCount: Int,
+        weights: [Double]?
     ) -> [Bool] {
         let checkCount = adjacency.count
         let nodeCount = checkCount + (boundaryNode == nil ? 0 : 1)
