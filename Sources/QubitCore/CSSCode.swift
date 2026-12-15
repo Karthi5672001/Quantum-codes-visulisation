@@ -174,4 +174,16 @@ extension CSSCode {
             logicalZ: [[0, 1, 2, 3, 4, 5, 6]]
         )
     }
+
+    /// The 9-qubit Shor code: three repetition blocks for bit flips, with
+    /// phase-flip checks spanning pairs of blocks.
+    public static func shor() -> CSSCode {
+        CSSCode(
+            qubitCount: 9,
+            xChecks: [[0, 1, 2, 3, 4, 5], [3, 4, 5, 6, 7, 8]],
+            zChecks: [[0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8]],
+            logicalX: [[0, 1, 2]],
+            logicalZ: [[0, 3, 6]]
+        )
+    }
 }

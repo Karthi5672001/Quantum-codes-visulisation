@@ -55,7 +55,7 @@ struct CSSLabView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
 
-            if model.family != .steane {
+            if model.family == .surface || model.family == .repetition {
                 HStack {
                     Text(model.family == .surface ? "Distance d" : "Qubits n")
                     Spacer()

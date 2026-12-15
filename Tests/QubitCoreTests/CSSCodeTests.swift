@@ -128,6 +128,15 @@ struct CSSCodeTests {
         #expect(minimumLogicalWeight(of: code, zType: false) == 3)
     }
 
+    @Test("Shor code has one logical qubit at distance 3")
+    func shor() {
+        let code = CSSCode.shor()
+        #expect(code.qubitCount == 9)
+        #expect(code.logicalQubitCount == 1)
+        #expect(minimumLogicalWeight(of: code, zType: true) == 3)
+        #expect(minimumLogicalWeight(of: code, zType: false) == 3)
+    }
+
     @Test("Union-Find corrections always match the syndrome")
     func unionFindValidity() {
         let code = CSSCode.surface(distance: 5)

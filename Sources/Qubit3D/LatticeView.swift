@@ -21,6 +21,8 @@ struct LatticeView: View {
                 drawRepetition(context: context, size: size)
             case .steane:
                 drawSteane(context: context, size: size)
+            case .shor:
+                drawShor(context: context, size: size)
             }
         }
     }
@@ -186,6 +188,65 @@ struct LatticeView: View {
 
         for qubit in 0..<code.qubitCount {
             drawQubit(context: context, at: position(qubit), qubit: qubit, radius: 10)
+        }
+    }
+
+    // MARK: - Shor code
+
+    private func drawShor(context: GraphicsContext, size: CGSize) {
+        let side = min(size.width, size.height) * 0.5
+        let origin = CGPoint(x: (size.width - side) / 2, y: (size.height - side) / 2)
+        let spacing = side / 2
+
+        func position(_ qubit: Int) -> CGPoint {
+            let row = qubit / 3
+            let column = qubit % 3
+            return CGPoint(x: origin.x + CGFloat(column) * spacing, y: origin.y + CGFloat(row) * spacing)
+        }
+
+        let cell = spacing * 0.8
+
+        for (index, check) in code.zChecks.enumerated() {
+            drawCheck(
+                context: context,
+                points: check.map(position),
+                violated: round?.zCheckSyndromes[index] ?? false,
+                color: TorusPalette.zError,
+                letter: "Z",
+                cell: cell * 0.62
+            )
+        }
+
+        for (index, check) in code.xChecks.enumerated() {
+            drawCheck(
+                context: context,
+                points: check.map(position),
+                violated: round?.xCheckSyndromes[index] ?? false,
+                color: TorusPalette.xError,
+                letter: "X",
+                cell: cell
+            )
+        }
+
+        if showLogicalX, let logical = code.logicalX.first {
+            drawLogical(
+                context: context,
+                points: logical.sorted().map(position),
+                color: TorusPalette.logicalX,
+                offset: CGVector(dx: 0, dy: -spacing * 0.28)
+            )
+        }
+        if showLogicalZ, let logical = code.logicalZ.first {
+            drawLogical(
+                context: context,
+                points: logical.sorted().map(position),
+                color: TorusPalette.logicalZ,
+                offset: CGVector(dx: -spacing * 0.28, dy: 0)
+            )
+        }
+
+        for qubit in 0..<code.qubitCount {
+            drawQubit(context: context, at: position(qubit), qubit: qubit, radius: spacing * 0.12)
         }
     }
 

@@ -5,6 +5,7 @@ enum CodeFamily: String, CaseIterable, Identifiable {
     case surface = "Surface"
     case repetition = "Repetition"
     case steane = "Steane"
+    case shor = "Shor"
 
     var id: String { rawValue }
 }
@@ -52,7 +53,10 @@ final class CSSViewModel: ObservableObject {
     }
 
     var codeDistance: Int {
-        family == .steane ? 3 : distance
+        switch family {
+        case .surface, .repetition: distance
+        case .steane, .shor: 3
+        }
     }
 
     var codeTitle: String {
@@ -60,6 +64,7 @@ final class CSSViewModel: ObservableObject {
         case .surface: "Surface code"
         case .repetition: "Repetition code"
         case .steane: "Steane code"
+        case .shor: "Shor code"
         }
     }
 
@@ -71,6 +76,8 @@ final class CSSViewModel: ObservableObject {
             "Repetition code: n qubits, protects against bit flips."
         case .steane:
             "7-qubit color code: the smallest triangular 6.6.6 code."
+        case .shor:
+            "9-qubit concatenated code: bit flips inside blocks, phase flips across them."
         }
     }
 
@@ -108,6 +115,8 @@ final class CSSViewModel: ObservableObject {
             code = .repetition(size: distance)
         case .steane:
             code = .steane()
+        case .shor:
+            code = .shor()
         }
         engine = CSSErrorCorrection(code: code)
         rng = SeededGenerator(seed: 0xDEC0DE)
