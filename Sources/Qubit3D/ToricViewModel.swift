@@ -14,6 +14,7 @@ enum ToricDisplay: String, CaseIterable, Identifiable {
 enum NoiseMode: String, CaseIterable, Identifiable {
     case codeCapacity = "Code capacity"
     case phenomenological = "Measurement noise"
+    case circuitLevel = "Circuit noise"
 
     var id: String { rawValue }
 }
@@ -153,6 +154,13 @@ final class ToricViewModel: ObservableObject {
                         sizes: [3, 5, 7],
                         errorRates: (0...16).map { Double($0) * 0.005 },
                         trials: 100,
+                        seed: 0xBEEF
+                    )
+                case .circuitLevel:
+                    ToricCode.circuitLevelThresholdSweep(
+                        sizes: [3, 5, 7],
+                        errorRates: (0...16).map { Double($0) * 0.0025 },
+                        trials: 60,
                         seed: 0xBEEF
                     )
                 }

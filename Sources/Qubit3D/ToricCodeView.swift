@@ -367,11 +367,9 @@ struct ToricCodeView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 250)
+                .frame(width: 320)
 
-                Text(model.noiseMode == .codeCapacity
-                     ? "data errors only"
-                     : "data + measurement errors, L rounds")
+                Text(noiseHint)
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(Color.white.opacity(0.35))
                 Spacer()
@@ -418,6 +416,16 @@ struct ToricCodeView: View {
             "Below the threshold, growing L suppresses the logical error rate; above it, larger codes fail more often. Each point averages 200 rounds of data errors, decoded with Union-Find."
         case .phenomenological:
             "Same crossing with faulty measurements: each experiment runs L rounds with data errors and noisy stabilizer outcomes, decoded in space-time. Each point averages 100 experiments."
+        case .circuitLevel:
+            "Gate-level noise: the full syndrome-extraction circuit with depolarizing faults on every gate, plus measurement and reset errors. Each experiment runs L rounds and is decoded in space-time with a naive (hook-error-unaware) decoder, so the threshold is conservative. Each point averages 60 experiments."
+        }
+    }
+
+    private var noiseHint: String {
+        switch model.noiseMode {
+        case .codeCapacity: "data errors only"
+        case .phenomenological: "data + measurement errors, L rounds"
+        case .circuitLevel: "full extraction circuit, L rounds"
         }
     }
 
