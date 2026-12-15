@@ -261,6 +261,31 @@ struct UnionFindDecoderTests {
         }
         #expect(syndrome == defects)
     }
+
+    @Test("Branch and bound matches optimally beyond the DP limit")
+    func branchAndBoundOptimality() {
+        // Ring of 14 checks with alternating weights; every node is a defect.
+        // Optimal pairing costs 7 (seven weight-1 edges).
+        var adjacency = [[(node: Int, qubit: Int)]](repeating: [], count: 14)
+        var weights = [Double](repeating: 0, count: 14)
+        for qubit in 0..<14 {
+            let a = qubit
+            let b = (qubit + 1) % 14
+            adjacency[a].append((b, qubit))
+            adjacency[b].append((a, qubit))
+            weights[qubit] = qubit % 2 == 0 ? 1 : 2
+        }
+
+        let correction = UnionFindDecoder.decode(
+            defects: [Bool](repeating: true, count: 14),
+            adjacency: adjacency,
+            boundaryNode: nil,
+            qubitCount: 14,
+            weights: weights
+        )
+        let cost = zip(correction, weights).reduce(0.0) { $0 + ($1.0 ? $1.1 : 0) }
+        #expect(cost == 7)
+    }
 }
 
 /// GF(2) rank of a set of check rows.
