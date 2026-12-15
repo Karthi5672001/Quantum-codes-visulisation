@@ -36,12 +36,9 @@ extension ToricCode {
     /// circuit with depolarizing faults on every gate, plus measurement and
     /// reset errors.
     ///
-    /// Each stabilizer is measured with one ancilla: X checks prepare the
-    /// ancilla in |+>, apply CNOT(ancilla -> data), then measure in Z; Z checks
-    /// prepare |0>, apply CNOT(data -> ancilla), then measure in Z. Faults are
-    /// propagated as a Pauli frame and decoded with the space-time Union-Find
-    /// decoder. This is a naive decoder: it ignores the correlated hook errors
-    /// that a real detector error model would capture.
+    /// Faults are propagated as a Pauli frame, and decoding uses a detector
+    /// error model built from single-fault propagation with weighted
+    /// Union-Find matching.
     public static func circuitLevelLogicalErrorRate(
         size: Int,
         gateErrorRate: Double,
@@ -50,24 +47,32 @@ extension ToricCode {
         seed: UInt64 = 1
     ) -> Double {
         let lattice = ToricLattice(size: size)
+        let xModel = detectorErrorModel(lattice: lattice, rounds: rounds, errorRate: gateErrorRate, zSector: false)
+        let zModel = detectorErrorModel(lattice: lattice, rounds: rounds, errorRate: gateErrorRate, zSector: true)
         var rng = SeededGenerator(seed: seed)
         var failures = 0
 
         for _ in 0..<trials {
             let simulation = simulateRounds(lattice: lattice, rounds: rounds, errorRate: gateErrorRate, rng: &rng)
-            let xFailure = spaceTimeFailure(
+
+            let (xDetectors, xTotal) = spaceTimeDetectors(
                 lattice: lattice,
                 dataErrors: simulation.dataX,
                 measurementErrors: simulation.faceFlips,
                 zSector: false
             )
-            let zFailure = spaceTimeFailure(
+            let xResidual = zip(xTotal, xModel.correction(for: xDetectors)).map { $0 != $1 }
+
+            let (zDetectors, zTotal) = spaceTimeDetectors(
                 lattice: lattice,
                 dataErrors: simulation.dataZ,
                 measurementErrors: simulation.vertexFlips,
                 zSector: true
             )
-            if xFailure || zFailure {
+            let zResidual = zip(zTotal, zModel.correction(for: zDetectors)).map { $0 != $1 }
+
+            if logicalFailure(lattice: lattice, residual: xResidual, zSector: false)
+                || logicalFailure(lattice: lattice, residual: zResidual, zSector: true) {
                 failures += 1
             }
         }
@@ -100,22 +105,21 @@ extension ToricCode {
 
     // MARK: - Space-time decoding
 
-    /// Decodes one sector of a multi-round experiment and reports whether a
-    /// logical operator survived. `dataErrors` has one entry per time slice
-    /// (the last slice is the final perfect measurement); `measurementErrors`
-    /// has one entry per noisy round.
-    private static func spaceTimeFailure(
+    /// Turns a per-round error history into space-time detectors.
+    ///
+    /// `dataErrors` has one entry per time slice (the last slice is the final
+    /// perfect measurement); `measurementErrors` has one entry per noisy round.
+    static func spaceTimeDetectors(
         lattice: ToricLattice,
         dataErrors: [[Bool]],
         measurementErrors: [[Bool]],
         zSector: Bool
-    ) -> Bool {
+    ) -> (detectors: [Bool], totalDataError: [Bool]) {
         let qubitCount = lattice.qubitCount
         let checkCount = zSector ? lattice.vertexCount : lattice.faceCount
         let rounds = measurementErrors.count
         let timeSlices = rounds + 1
 
-        // True syndromes of the cumulative data error.
         var cumulative = [Bool](repeating: false, count: qubitCount)
         var trueSyndromes = [[Bool]](
             repeating: [Bool](repeating: false, count: checkCount),
@@ -131,7 +135,6 @@ extension ToricCode {
             }
         }
 
-        // Observed syndromes: noisy early, perfect at the end.
         var observed = trueSyndromes
         for t in 0..<rounds {
             for check in 0..<checkCount {
@@ -139,7 +142,6 @@ extension ToricCode {
             }
         }
 
-        // Detectors: changes between consecutive observed slices.
         var detectors = [Bool](repeating: false, count: checkCount * timeSlices)
         var previous = [Bool](repeating: false, count: checkCount)
         for t in 0..<timeSlices {
@@ -149,11 +151,32 @@ extension ToricCode {
             previous = observed[t]
         }
 
-        // Space-time matching graph.
+        return (detectors, cumulative)
+    }
+
+    /// Decodes one sector of a multi-round experiment with the unweighted
+    /// space-time graph.
+    private static func spaceTimeFailure(
+        lattice: ToricLattice,
+        dataErrors: [[Bool]],
+        measurementErrors: [[Bool]],
+        zSector: Bool
+    ) -> Bool {
+        let qubitCount = lattice.qubitCount
+        let checkCount = zSector ? lattice.vertexCount : lattice.faceCount
+        let rounds = measurementErrors.count
+        let timeSlices = rounds + 1
+
+        let (detectors, totalDataError) = spaceTimeDetectors(
+            lattice: lattice,
+            dataErrors: dataErrors,
+            measurementErrors: measurementErrors,
+            zSector: zSector
+        )
+
         let spatialEdgeCount = timeSlices * qubitCount
         var adjacency = [[(node: Int, qubit: Int)]](repeating: [], count: checkCount * timeSlices)
 
-        // Temporal edges: a measurement error flips two consecutive detectors.
         for t in 0..<rounds {
             for check in 0..<checkCount {
                 let a = t * checkCount + check
@@ -164,7 +187,6 @@ extension ToricCode {
             }
         }
 
-        // Spatial edges: a data error flips the two checks adjacent to a qubit.
         for t in 0..<timeSlices {
             for qubit in 0..<qubitCount {
                 let (first, second) = zSector ? lattice.edgeVertices(qubit) : lattice.edgeFaces(qubit)
@@ -184,15 +206,18 @@ extension ToricCode {
             qubitCount: totalEdges
         )
 
-        // Final residual: every injected data error XOR the spatial corrections.
-        var residual = [Bool](repeating: false, count: qubitCount)
+        var residual = totalDataError
         for t in 0..<timeSlices {
             for qubit in 0..<qubitCount {
-                residual[qubit] = residual[qubit] != dataErrors[t][qubit]
                 residual[qubit] = residual[qubit] != correction[t * qubitCount + qubit]
             }
         }
 
+        return logicalFailure(lattice: lattice, residual: residual, zSector: zSector)
+    }
+
+    /// Whether a residual error contains a logical operator.
+    static func logicalFailure(lattice: ToricLattice, residual: [Bool], zSector: Bool) -> Bool {
         let logicals = zSector
             ? [lattice.logicalXEdges(0), lattice.logicalXEdges(1)]
             : [lattice.logicalZEdges(0), lattice.logicalZEdges(1)]
@@ -236,7 +261,7 @@ extension ToricCode {
     }
 
     /// A Pauli frame over the circuit's data and ancilla qubits.
-    private struct PauliFrame {
+    struct PauliFrame {
         var x: [Bool]
         var z: [Bool]
 
@@ -390,7 +415,7 @@ extension ToricCode {
     }
 
     /// 1 = X, 2 = Z, 3 = Y.
-    private static func apply(pauli: Int, to qubit: Int, frame: inout PauliFrame) {
+    static func apply(pauli: Int, to qubit: Int, frame: inout PauliFrame) {
         if pauli == 1 || pauli == 3 { frame.x[qubit].toggle() }
         if pauli == 2 || pauli == 3 { frame.z[qubit].toggle() }
     }

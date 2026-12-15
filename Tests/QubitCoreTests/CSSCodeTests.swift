@@ -151,6 +151,66 @@ struct CSSCodeTests {
 
 // MARK: - Test helpers
 
+@Suite("Union-Find decoder")
+struct UnionFindDecoderTests {
+    @Test("Weighted growth prefers cheap edges")
+    func weightedGrowth() {
+        // Square of checks: edges 0-1 and 2-3 expensive, 1-2 and 3-0 cheap.
+        let adjacency: [[(node: Int, qubit: Int)]] = [
+            [(1, 0), (3, 3)],
+            [(0, 0), (2, 1)],
+            [(1, 1), (3, 2)],
+            [(2, 2), (0, 3)],
+        ]
+        let weights = [10.0, 1.0, 10.0, 1.0]
+        let correction = UnionFindDecoder.decode(
+            defects: [true, true, true, true],
+            adjacency: adjacency,
+            boundaryNode: nil,
+            qubitCount: 4,
+            weights: weights
+        )
+        let cost = zip(correction, weights).reduce(0.0) { $0 + ($1.0 ? $1.1 : 0) }
+        #expect(cost <= 2)
+    }
+
+    @Test("Weighted corrections still match the syndrome")
+    func weightedValidity() {
+        // Ring of 8 checks; edge q connects check q and q+1.
+        var adjacency = [[(node: Int, qubit: Int)]](repeating: [], count: 8)
+        var weights = [Double](repeating: 0, count: 8)
+        var rng = SeededGenerator(seed: 7)
+        for qubit in 0..<8 {
+            let a = qubit
+            let b = (qubit + 1) % 8
+            adjacency[a].append((b, qubit))
+            adjacency[b].append((a, qubit))
+            weights[qubit] = Double.random(in: 0.5...5, using: &rng)
+        }
+
+        var defects = [Bool](repeating: false, count: 8)
+        for _ in 0..<5 {
+            defects[Int.random(in: 0..<8, using: &rng)].toggle()
+            defects[Int.random(in: 0..<8, using: &rng)].toggle()
+        }
+
+        let correction = UnionFindDecoder.decode(
+            defects: defects,
+            adjacency: adjacency,
+            boundaryNode: nil,
+            qubitCount: 8,
+            weights: weights
+        )
+
+        var syndrome = [Bool](repeating: false, count: 8)
+        for qubit in 0..<8 where correction[qubit] {
+            syndrome[qubit].toggle()
+            syndrome[(qubit + 1) % 8].toggle()
+        }
+        #expect(syndrome == defects)
+    }
+}
+
 /// GF(2) rank of a set of check rows.
 private func rank(_ checks: [[Int]], qubitCount: Int) -> Int {
     var matrix = checks.map { check in

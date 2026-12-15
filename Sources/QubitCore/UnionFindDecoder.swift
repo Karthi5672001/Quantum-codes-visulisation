@@ -11,12 +11,16 @@ public enum UnionFindDecoder {
     ///     `boundaryNode`.
     ///   - boundaryNode: optional extra node standing for the code boundary.
     ///   - qubitCount: number of physical qubits.
+    ///   - weights: optional per-qubit edge weights (lower is more likely).
+    ///     Clusters grow one weight layer at a time; with no weights every
+    ///     edge has weight 1 and growth is uniform.
     /// - Returns: a correction whose syndrome matches the defects.
     public static func decode(
         defects: [Bool],
         adjacency: [[(node: Int, qubit: Int)]],
         boundaryNode: Int?,
-        qubitCount: Int
+        qubitCount: Int,
+        weights: [Double]? = nil
     ) -> [Bool] {
         let checkCount = adjacency.count
         let nodeCount = checkCount + (boundaryNode == nil ? 0 : 1)
@@ -59,6 +63,10 @@ public enum UnionFindDecoder {
 
         var claimedQubits = Set<Int>()
 
+        func edgeWeight(_ qubit: Int) -> Double {
+            weights?[qubit] ?? 1
+        }
+
         while true {
             var oddRoots = Set<Int>()
             for node in 0..<nodeCount {
@@ -69,16 +77,18 @@ public enum UnionFindDecoder {
             }
             if oddRoots.isEmpty { break }
 
-            var candidates: [(a: Int, b: Int, qubit: Int)] = []
+            var candidates: [(a: Int, b: Int, qubit: Int, weight: Double)] = []
             for node in 0..<nodeCount {
                 guard oddRoots.contains(find(node)) else { continue }
                 for (next, qubit) in adjacency[node] where !claimedQubits.contains(qubit) {
-                    candidates.append((node, next, qubit))
+                    candidates.append((node, next, qubit, edgeWeight(qubit)))
                 }
             }
             if candidates.isEmpty { break }
 
-            for edge in candidates {
+            // Grow only the cheapest layer, so low-weight edges are used first.
+            let minimumWeight = candidates.map(\.weight).min() ?? 0
+            for edge in candidates where edge.weight <= minimumWeight + 1e-12 {
                 claimedQubits.insert(edge.qubit)
                 guard find(edge.a) != find(edge.b) else { continue }
                 union(edge.a, edge.b)
