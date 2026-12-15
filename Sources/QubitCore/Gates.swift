@@ -1,5 +1,5 @@
 /// The single-qubit gates supported by the simulator.
-public enum Gate: String, CaseIterable, Sendable {
+public enum Gate: String, CaseIterable, Sendable, Codable {
     case x = "X"
     case y = "Y"
     case z = "Z"

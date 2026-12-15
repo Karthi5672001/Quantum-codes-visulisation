@@ -27,6 +27,7 @@ struct QubitLabView: View {
                 registerControls
                 gateGrid
                 entanglingGates
+                circuitSection
                 noiseSection
                 measurementSection
                 readout
@@ -151,6 +152,24 @@ struct QubitLabView: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(Color.white.opacity(0.12), lineWidth: 1)
         )
+    }
+
+    private var circuitSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionLabel("CIRCUIT")
+            HStack(spacing: 8) {
+                actionButton("Bell") { model.loadPreset(.bell) }
+                actionButton("GHZ") { model.loadPreset(.ghz) }
+            }
+            HStack(spacing: 8) {
+                actionButton("Kickback") { model.loadPreset(.kickback) }
+                actionButton("Grover") { model.loadPreset(.grover) }
+            }
+            HStack(spacing: 8) {
+                actionButton("Import") { model.importCircuit() }
+                actionButton("Export") { model.exportCircuit() }
+            }
+        }
     }
 
     private var noiseSection: some View {

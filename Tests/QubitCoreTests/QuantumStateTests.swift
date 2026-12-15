@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import QubitCore
 
@@ -129,5 +130,12 @@ struct QuantumStateTests {
         #expect(counts[0] + counts[1] == 200)
         #expect(counts[0] > 50)
         #expect(counts[1] > 50)
+    }
+
+    @Test("Gates round-trip through Codable")
+    func gateCodable() throws {
+        let data = try JSONEncoder().encode(Gate.allCases)
+        let decoded = try JSONDecoder().decode([Gate].self, from: data)
+        #expect(decoded == Gate.allCases)
     }
 }

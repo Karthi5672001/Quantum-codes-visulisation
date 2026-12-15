@@ -1,6 +1,8 @@
+import AppKit
 import Combine
 import Foundation
 import QubitCore
+import UniformTypeIdentifiers
 
 struct BasisLine: Identifiable {
     let id: Int
@@ -10,7 +12,7 @@ struct BasisLine: Identifiable {
     let phase: Double
 }
 
-struct CircuitOperation: Identifiable, Equatable {
+struct CircuitOperation: Identifiable, Equatable, Codable {
     let id: UUID
     let gate: Gate
     let target: Int
@@ -22,6 +24,20 @@ struct CircuitOperation: Identifiable, Equatable {
         }
         return "\(gate.rawValue) q\(target)"
     }
+}
+
+enum CircuitPreset: String, CaseIterable, Identifiable {
+    case bell = "Bell"
+    case ghz = "GHZ"
+    case kickback = "Kickback"
+    case grover = "Grover"
+
+    var id: String { rawValue }
+}
+
+struct CircuitDocument: Codable {
+    var qubitCount: Int
+    var operations: [CircuitOperation]
 }
 
 @MainActor
@@ -95,20 +111,91 @@ final class QubitViewModel: ObservableObject {
     }
 
     func prepareBellState() {
-        if qubitCount < 2 {
-            qubitCount = 2
-        }
-        operations = [
-            CircuitOperation(id: UUID(), gate: .h, target: 0, control: nil),
-            CircuitOperation(id: UUID(), gate: .x, target: 1, control: 0),
-        ]
-        cursor = operations.count
-        selectedQubit = 0
-        recompute()
+        loadPreset(.bell)
     }
 
     func reset() {
         resetCircuit()
+    }
+
+    // MARK: - Presets and files
+
+    func loadPreset(_ preset: CircuitPreset) {
+        switch preset {
+        case .bell:
+            setCircuit(qubitCount: 2, operations: [
+                operation(.h, 0),
+                operation(.x, 1, control: 0),
+            ])
+        case .ghz:
+            setCircuit(qubitCount: 3, operations: [
+                operation(.h, 0),
+                operation(.x, 1, control: 0),
+                operation(.x, 2, control: 1),
+            ])
+        case .kickback:
+            setCircuit(qubitCount: 2, operations: [
+                operation(.x, 1),
+                operation(.h, 1),
+                operation(.h, 0),
+                operation(.x, 1, control: 0),
+            ])
+        case .grover:
+            setCircuit(qubitCount: 2, operations: [
+                operation(.h, 0), operation(.h, 1),
+                operation(.z, 1, control: 0),
+                operation(.h, 0), operation(.h, 1),
+                operation(.x, 0), operation(.x, 1),
+                operation(.z, 1, control: 0),
+                operation(.x, 0), operation(.x, 1),
+                operation(.h, 0), operation(.h, 1),
+            ])
+        }
+    }
+
+    func exportCircuit() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "circuit.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        let document = CircuitDocument(qubitCount: qubitCount, operations: operations)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(document) else { return }
+        try? data.write(to: url)
+    }
+
+    func importCircuit() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = try? Data(contentsOf: url),
+              let document = try? JSONDecoder().decode(CircuitDocument.self, from: data),
+              (1...3).contains(document.qubitCount),
+              document.operations.allSatisfy({ operation in
+                  (0..<document.qubitCount).contains(operation.target)
+                      && (operation.control.map { (0..<document.qubitCount).contains($0) } ?? true)
+              })
+        else { return }
+
+        setCircuit(qubitCount: document.qubitCount, operations: document.operations)
+    }
+
+    private func operation(_ gate: Gate, _ target: Int, control: Int? = nil) -> CircuitOperation {
+        CircuitOperation(id: UUID(), gate: gate, target: target, control: control)
+    }
+
+    private func setCircuit(qubitCount newQubitCount: Int, operations newOperations: [CircuitOperation]) {
+        if qubitCount != newQubitCount {
+            qubitCount = newQubitCount
+        }
+        operations = newOperations
+        cursor = operations.count
+        selectedQubit = 0
+        isPlaying = false
+        recompute()
     }
 
     // MARK: - Transport
