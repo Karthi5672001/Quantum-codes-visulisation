@@ -120,6 +120,19 @@ struct ToricCodeView: View {
     private var logicalSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             sectionLabel("LOGICAL QUBITS")
+
+            QSphereView(entries: model.logicalQSphereEntries, qubitCount: 2)
+                .frame(maxWidth: .infinity)
+                .frame(height: 150)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.black.opacity(0.35))
+                )
+
+            Text("Logical Pauli frame applied to |0̄0̄⟩.")
+                .font(.system(size: 9))
+                .foregroundStyle(Color.white.opacity(0.3))
+
             logicalCard(name: "A", x: model.logicalX[0], z: model.logicalZ[0])
             logicalCard(name: "B", x: model.logicalX[1], z: model.logicalZ[1])
             infoRow("Logical failures", "\(model.logicalFailures)")
@@ -335,6 +348,11 @@ struct ToricCodeView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(Color.secondary)
                 Spacer()
+                miniButton("Export CSV") {
+                    model.exportThresholdSamples()
+                }
+                .disabled(model.thresholdSamples.isEmpty)
+
                 miniButton(model.isSweeping ? "Running…" : "Run sweep") {
                     model.runThresholdSweep()
                 }

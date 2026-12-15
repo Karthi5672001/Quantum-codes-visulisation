@@ -1,5 +1,7 @@
+import AppKit
 import Combine
 import QubitCore
+import UniformTypeIdentifiers
 
 enum ToricDisplay: String, CaseIterable, Identifiable {
     case torus = "Torus"
@@ -65,6 +67,7 @@ final class ToricViewModel: ObservableObject {
     @Published private(set) var lastRound: ToricRound?
     @Published private(set) var logicalX: [Bool] = [false, false]
     @Published private(set) var logicalZ: [Bool] = [false, false]
+    @Published private(set) var logicalState = QuantumState(qubitCount: 2)
     @Published private(set) var logicalFailures = 0
     @Published private(set) var thresholdSamples: [ToricCode.ThresholdSample] = []
     @Published private(set) var isSweeping = false
@@ -95,6 +98,8 @@ final class ToricViewModel: ObservableObject {
 
     var qubitCount: Int { code.lattice.qubitCount }
 
+    var logicalQSphereEntries: [QSphereEntry] { logicalState.qSphereEntries() }
+
     var visualization: TorusVisualization {
         TorusVisualization(
             size: size,
@@ -122,6 +127,11 @@ final class ToricViewModel: ObservableObject {
         logicalX = code.logicalX
         logicalZ = code.logicalZ
         logicalFailures = code.logicalFailures
+
+        for index in 0..<2 {
+            if round.logicalFlips.x[index] { logicalState.apply(.x, to: index) }
+            if round.logicalFlips.z[index] { logicalState.apply(.z, to: index) }
+        }
     }
 
     func runThresholdSweep() {
@@ -150,6 +160,21 @@ final class ToricViewModel: ObservableObject {
             thresholdSamples = samples
             isSweeping = false
         }
+    }
+
+    /// Writes the threshold sweep samples to a CSV file chosen by the user.
+    func exportThresholdSamples() {
+        guard !thresholdSamples.isEmpty else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "threshold-sweep.csv"
+        panel.allowedContentTypes = [.commaSeparatedText]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        var csv = "lattice_size,physical_error_rate,logical_error_rate\n"
+        for sample in thresholdSamples {
+            csv += "\(sample.size),\(sample.errorRate),\(sample.logicalErrorRate)\n"
+        }
+        try? csv.write(to: url, atomically: true, encoding: .utf8)
     }
 
     func reset() {
@@ -355,6 +380,7 @@ final class ToricViewModel: ObservableObject {
         inspectedCell = nil
         braid = nil
         braidMessage = nil
+        logicalState = QuantumState(qubitCount: 2)
         playground = StabilizerState(qubitCount: 2 * size * size)
         refreshPlayground()
     }
