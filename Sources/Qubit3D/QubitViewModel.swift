@@ -9,7 +9,7 @@ struct BasisLine: Identifiable {
     let label: String
     let magnitude: Double
     let probability: Double
-    let phase: Double
+    let phase: Double?
 }
 
 struct CircuitOperation: Identifiable, Equatable, Codable {
@@ -64,6 +64,10 @@ final class QubitViewModel: ObservableObject {
         didSet { if t2Gamma != oldValue { recompute() } }
     }
 
+    @Published var densityMode = false {
+        didSet { if densityMode != oldValue { recompute() } }
+    }
+
     @Published private(set) var measurementCounts: [Int] = []
 
     @Published private(set) var operations: [CircuitOperation] = []
@@ -71,15 +75,31 @@ final class QubitViewModel: ObservableObject {
     @Published private(set) var isPlaying = false
 
     private var rng = SeededGenerator(seed: 0xACE5)
+    private var density = DensityMatrix(qubitCount: 2)
 
     var blochVectors: [SIMD3<Double>] {
-        (0..<qubitCount).map { state.blochVector(of: $0) }
+        densityMode
+            ? density.blochVectors()
+            : (0..<qubitCount).map { state.blochVector(of: $0) }
     }
 
     var qSphereEntries: [QSphereEntry] { state.qSphereEntries() }
 
     var basisLines: [BasisLine] {
-        state.qSphereEntries().map { entry in
+        if densityMode {
+            let probabilities = density.probabilities()
+            return probabilities.indices.map { index in
+                BasisLine(
+                    id: index,
+                    label: state.bitString(ofBasisState: index),
+                    magnitude: probabilities[index].squareRoot(),
+                    probability: probabilities[index],
+                    phase: nil
+                )
+            }
+        }
+
+        return state.qSphereEntries().map { entry in
             BasisLine(
                 id: entry.basisIndex,
                 label: state.bitString(ofBasisState: entry.basisIndex),
@@ -241,6 +261,10 @@ final class QubitViewModel: ObservableObject {
     // MARK: - Measurement
 
     func measure(shots: Int = 1000) {
+        if densityMode {
+            measurementCounts = density.measurementCounts(shots: shots, using: &rng)
+            return
+        }
         var counts = [Int](repeating: 0, count: state.dimension)
         for _ in 0..<shots {
             counts[state.sampleBasisState(using: &rng)] += 1
@@ -258,20 +282,27 @@ final class QubitViewModel: ObservableObject {
     }
 
     private func recompute() {
-        var rebuilt = QuantumState(qubitCount: qubitCount)
         rng = SeededGenerator(seed: 0xACE5)
+
+        var rebuilt = QuantumState(qubitCount: qubitCount)
+        var rebuiltDensity = DensityMatrix(qubitCount: qubitCount)
 
         for operation in operations.prefix(cursor) {
             if let control = operation.control {
                 rebuilt.applyControlled(operation.gate, control: control, target: operation.target)
+                rebuiltDensity.applyControlled(operation.gate, control: control, target: operation.target)
                 applyNoise(to: &rebuilt, qubit: control)
+                applyNoise(to: &rebuiltDensity, qubit: control)
             } else {
                 rebuilt.apply(operation.gate, to: operation.target)
+                rebuiltDensity.apply(operation.gate, to: operation.target)
             }
             applyNoise(to: &rebuilt, qubit: operation.target)
+            applyNoise(to: &rebuiltDensity, qubit: operation.target)
         }
 
         state = rebuilt
+        density = rebuiltDensity
         measurementCounts = []
     }
 
@@ -284,6 +315,18 @@ final class QubitViewModel: ObservableObject {
         }
         if t2Gamma > 0 {
             state.applyPhaseDamping(t2Gamma, to: qubit, using: &rng)
+        }
+    }
+
+    private func applyNoise(to density: inout DensityMatrix, qubit: Int) {
+        if depolarizingRate > 0 {
+            density.applyDepolarizing(depolarizingRate, to: qubit)
+        }
+        if t1Gamma > 0 {
+            density.applyAmplitudeDamping(t1Gamma, to: qubit)
+        }
+        if t2Gamma > 0 {
+            density.applyPhaseDamping(t2Gamma, to: qubit)
         }
     }
 

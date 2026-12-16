@@ -178,7 +178,17 @@ struct QubitLabView: View {
             noiseSlider("Depolarizing", value: $model.depolarizingRate)
             noiseSlider("T1 damping γ", value: $model.t1Gamma)
             noiseSlider("T2 dephasing γ", value: $model.t2Gamma)
-            Text("Sampled as a single quantum trajectory on the active qubit.")
+
+            Toggle(isOn: $model.densityMode) {
+                Text("Density matrix (ensemble)")
+            }
+            .toggleStyle(.switch)
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundStyle(Color.white.opacity(0.8))
+
+            Text(model.densityMode
+                 ? "Exact ensemble: noise averages over all branches, so arrows decay smoothly."
+                 : "Sampled as a single quantum trajectory on the active qubit.")
                 .font(.system(size: 10))
                 .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -245,7 +255,7 @@ struct QubitLabView: View {
 
     private var readout: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionLabel("AMPLITUDES")
+            sectionLabel(model.densityMode ? "POPULATIONS" : "AMPLITUDES")
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Color.clear.frame(width: 9, height: 9)
@@ -260,7 +270,7 @@ struct QubitLabView: View {
                 ForEach(model.basisLines) { line in
                     HStack(spacing: 6) {
                         Circle()
-                            .fill(Color(nsColor: PhasePalette.nsColor(for: line.phase)))
+                            .fill(Color(nsColor: line.phase.map { PhasePalette.nsColor(for: $0) } ?? TorusPalette.qubit))
                             .frame(width: 9, height: 9)
                         Text("|\(line.label)⟩")
                         Spacer()
@@ -268,7 +278,7 @@ struct QubitLabView: View {
                             .frame(width: 42, alignment: .trailing)
                         Text(String(format: "%.1f%%", line.probability * 100))
                             .frame(width: 54, alignment: .trailing)
-                        Text(String(format: "%+.2f", line.phase))
+                        Text(line.phase.map { String(format: "%+.2f", $0) } ?? "—")
                             .frame(width: 42, alignment: .trailing)
                             .foregroundStyle(Color.white.opacity(0.55))
                     }
@@ -434,15 +444,33 @@ struct QubitLabView: View {
     private var qSpherePanel: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {
-                panelTitle("Q-SPHERE")
+                panelTitle(model.densityMode ? "DENSITY MATRIX" : "Q-SPHERE")
                 Spacer()
-                phaseLegend
+                if !model.densityMode {
+                    phaseLegend
+                }
             }
             .padding(.horizontal, 20)
             .padding(.top, 14)
 
-            QSphereView(entries: model.qSphereEntries, qubitCount: model.qubitCount)
+            if model.densityMode {
+                VStack(spacing: 8) {
+                    Spacer()
+                    Text("Mixed state - no Q-sphere")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(Color.white.opacity(0.4))
+                    Text("A density matrix has no single amplitude vector. Read the Bloch register and the populations instead.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.white.opacity(0.3))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 380)
+                    Spacer()
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                QSphereView(entries: model.qSphereEntries, qubitCount: model.qubitCount)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
     }
 
