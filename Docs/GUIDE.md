@@ -34,6 +34,7 @@ Docs                 This guide
 | `Gates.swift` | The six single-qubit gates `X Y Z H S T` and their 2x2 unitary matrices. Codable, so circuits can be saved. |
 | `QuantumState.swift` | A dense statevector of `2^n` complex amplitudes. Applies single-qubit and controlled gates, computes measurement probabilities, samples measurement outcomes, and returns reduced Bloch vectors for any qubit (via the partial trace). |
 | `QSphere.swift` | Projects a state onto Q-sphere entries (amplitude, probability, phase, Hamming weight) and formats MSB-first bit strings. |
+| `DensityMatrix.swift` | Mixed states as dense density matrices: unitary gates, exact noise channels (depolarizing, T1, T2), reduced Bloch vectors and measurement sampling. Used for the Qubit Lab's ensemble view. |
 | `NoiseChannels.swift` | Quantum-trajectory noise: depolarizing, amplitude damping (T1) and phase damping (T2). Each trajectory stays normalized. |
 
 This engine is limited by memory: `2^n` amplitudes at 16 bytes each. It is used for the Qubit Lab's full-state views and for the small-system tests.
@@ -62,6 +63,7 @@ This is what makes 1000+ qubits tractable: the state is `O(n^2)` bits instead of
 |---|---|
 | `CSSCode.swift` | A validated CSS code: X/Z checks as qubit sets, logical operator pairs, and constructors for the repetition, toric, rotated surface, Steane and Shor codes. The initializer enforces all commutation conditions. |
 | `CSSDecoder.swift` | Matching decoder for graphlike codes, the `CSSErrorCorrection` engine that runs rounds and tracks the logical frame, and automatic decoder selection. |
+| `CSSSpaceTime.swift` | Repeated noisy rounds for any graphlike CSS code, decoded over space and time (data and measurement errors). |
 | `BPOSDDecoder.swift` | Belief propagation (min-sum) plus OSD post-processing. Works for any CSS code, including color codes where a qubit touches three checks. Small solution spaces are searched exhaustively. |
 
 ## 1.5 Support
@@ -91,7 +93,7 @@ For 1-3 qubits, showing the *full* quantum state.
 | `PhasePalette.swift` | Maps a phase in radians to a color (used in 3D and in the legend). |
 | `SceneSupport.swift` | Shared SceneKit setup: camera, lights, text nodes and the SCNView configuration. |
 
-**How to use it:** pick a gate to append it to the circuit on the active qubit; the transport controls step or play through the circuit. Presets load well-known circuits. Noise sliders apply a quantum-trajectory channel after each gate. "Sample 1000 shots" draws a measurement histogram from the current state.
+**How to use it:** pick a gate to append it to the circuit on the active qubit; the transport controls step or play through the circuit. Presets load well-known circuits. Noise sliders apply a quantum-trajectory channel after each gate; enabling **Density matrix (ensemble)** applies the channels exactly instead, so the Bloch arrows show smooth decoherence (the table then shows populations). "Sample 1000 shots" draws a measurement histogram from the current state.
 
 ## 2.2 Toric Code Lab
 
@@ -116,7 +118,7 @@ For 1-3 qubits, showing the *full* quantum state.
 | `CSSViewModel.swift` | Holds the selected code family, runs rounds and tracks the logical frame. |
 | `LatticeView.swift` | Draws each code as a 2D lattice diagram: data qubits as dots, X/Z checks as squares with spokes, violated checks highlighted, errors/corrections/residuals colored, logical operators dashed. |
 
-Families: **Surface** (rotated, distance 3/5/7), **Repetition**, **Steane** (7-qubit color code) and **Shor** (9-qubit). Run a round to see the decoder's work; the logical frame cards show accumulated X/Z flips.
+Families: **Surface** (rotated, distance 3/5/7), **Repetition**, **Steane** (7-qubit color code) and **Shor** (9-qubit). Run a round to see the decoder's work; the logical frame cards show accumulated X/Z flips. The **Space-time** panel runs repeated noisy rounds with measurement errors for graphlike codes (rounds, measurement-error slider, sampled logical rate).
 
 ---
 
@@ -133,14 +135,15 @@ Dense mode reports memory and gate times; `stab` mode reports Bloch-vector compu
 
 # 4. Tests
 
-`make test` runs 78 tests:
+`make test` runs 87 tests:
 
 - `ComplexTests`, `QuantumStateTests`, `QSphereTests` - dense engine, gates, Bloch vectors, sampling
+- `DensityMatrixTests` - exact channels, gate equivalence with the statevector engine, measurement
 - `NoiseChannelTests` - channel normalization and statistical behavior
 - `StabilizerStateTests` - stabilizer engine, toric ground state, cross-check against the dense engine
 - `ToricCodeTests` - lattice incidence, logical algebra, decoder, Monte Carlo
 - `CSSCodeTests` - CSS framework, surface-code distance, decoder validity, Union-Find
-- `BPOSDDecoderTests` - color-code correction, decoder selection
+- `BPOSDDecoderTests` - color-code correction, decoder selection, space-time decoding
 - `PhenomenologicalNoiseTests` - noise models and threshold sampling
 
 ---

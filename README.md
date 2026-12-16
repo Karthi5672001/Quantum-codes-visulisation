@@ -6,28 +6,24 @@ See [Docs/GUIDE.md](Docs/GUIDE.md) for a tour of every component.
 
 ## Status
 
-Milestone 3 - Toric Code Lab with a stabilizer playground:
+Three interactive labs in one macOS app:
 
-- Toric code on an L x L torus (L = 3...22, up to 968 physical qubits): 2L²
-  physical qubits, 2 logical qubits
-- 3D torus view: qubits on edges, anyons on vertices/faces, logical loops,
-  error/correction/residual coloring
-- Matching decoder, accumulated logical frame, Monte Carlo logical error rate
-- Threshold sweep view (Swift Charts): logical error rate vs. physical error
-  rate for L = 3, 5, 7, computed off the main thread
-- 98-qubit stabilizer playground ("Qubits" view): exact reduced Bloch vectors
-  for every physical qubit, Clifford gates, CNOT layer, toric code ground-state
-  preparation, and logical X/Z operators with live logical expectations
+- **Qubit Lab** - full-state views for 1-3 qubits: Bloch register, Q-sphere,
+  step-through circuit timeline, presets, JSON import/export, quantum-trajectory
+  noise and an exact density-matrix ensemble view, and a 1000-shot measurement
+  histogram.
+- **Toric Code Lab** - the toric code on a 3D torus up to L=22 (968 physical
+  qubits): anyons, matching decoding, logical loops and frame, anyon braiding
+  and fusion, a stabilizer inspector, threshold sweeps under code-capacity,
+  phenomenological and circuit-level noise, and a ~1000-qubit stabilizer
+  playground.
+- **CSS Codes Lab** - repetition, rotated surface, Steane and Shor codes as 2D
+  lattice diagrams, decoded by matching or BP+OSD, with space-time decoding
+  under measurement errors.
 
-**CSS code framework** (`QubitCore`)
-
-- `CSSCode` with validated commutation conditions and logical operator pairs
-- Generic matching decoder and error-correction engine for graphlike codes
-- Repetition, toric, and rotated surface codes behind the same interface
-  (surface code verified at exact distance 3 and 5)
-
-Planned: color code, an app UI for choosing codes, noise models,
-circuit-level simulation.
+Core highlights: dense statevector engine, packed stabilizer simulator,
+detector error models, weighted Union-Find with exact matching for small defect
+sets, and GF(2) validation of every CSS code. 87 tests.
 
 ## Requirements
 
