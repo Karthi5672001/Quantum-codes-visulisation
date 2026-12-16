@@ -137,6 +137,15 @@ struct CSSCodeTests {
         #expect(minimumLogicalWeight(of: code, zType: false) == 3)
     }
 
+    @Test("Quantum Hamming code has seven logical qubits at distance 3")
+    func quantumHamming() {
+        let code = CSSCode.quantumHamming()
+        #expect(code.qubitCount == 15)
+        #expect(code.logicalQubitCount == 7)
+        #expect(minimumLogicalWeight(of: code, zType: true) == 3)
+        #expect(minimumLogicalWeight(of: code, zType: false) == 3)
+    }
+
     @Test("Union-Find corrections always match the syndrome")
     func unionFindValidity() {
         let code = CSSCode.surface(distance: 5)

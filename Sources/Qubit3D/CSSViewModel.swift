@@ -6,6 +6,7 @@ enum CodeFamily: String, CaseIterable, Identifiable {
     case repetition = "Repetition"
     case steane = "Steane"
     case shor = "Shor"
+    case hamming = "Hamming"
 
     var id: String { rawValue }
 }
@@ -59,7 +60,7 @@ final class CSSViewModel: ObservableObject {
     var codeDistance: Int {
         switch family {
         case .surface, .repetition: distance
-        case .steane, .shor: 3
+        case .steane, .shor, .hamming: 3
         }
     }
 
@@ -69,6 +70,7 @@ final class CSSViewModel: ObservableObject {
         case .repetition: "Repetition code"
         case .steane: "Steane code"
         case .shor: "Shor code"
+        case .hamming: "Quantum Hamming code"
         }
     }
 
@@ -82,6 +84,8 @@ final class CSSViewModel: ObservableObject {
             "7-qubit color code: the smallest triangular 6.6.6 code."
         case .shor:
             "9-qubit concatenated code: bit flips inside blocks, phase flips across them."
+        case .hamming:
+            "[[15, 7, 3]] self-dual CSS code: seven logical qubits from fifteen."
         }
     }
 
@@ -146,6 +150,8 @@ final class CSSViewModel: ObservableObject {
             code = .steane()
         case .shor:
             code = .shor()
+        case .hamming:
+            code = .quantumHamming()
         }
         engine = CSSErrorCorrection(code: code)
         rng = SeededGenerator(seed: 0xDEC0DE)

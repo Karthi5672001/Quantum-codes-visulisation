@@ -186,4 +186,162 @@ extension CSSCode {
             logicalZ: [[0, 3, 6]]
         )
     }
+
+    /// The `[[15, 7, 3]]` quantum Hamming code, the self-dual CSS code built
+    /// from the classical Hamming parity check. Seven logical qubits!
+    public static func quantumHamming() -> CSSCode {
+        let qubitCount = 15
+        // Column `qubit` is the binary representation of qubit + 1.
+        let checks: [[Int]] = (0..<4).map { row in
+            (0..<qubitCount).filter { ((($0 + 1) >> row) & 1) == 1 }
+        }
+        let logicals = logicalOperators(qubitCount: qubitCount, xChecks: checks, zChecks: checks)
+        return CSSCode(
+            qubitCount: qubitCount,
+            xChecks: checks,
+            zChecks: checks,
+            logicalX: logicals.logicalX,
+            logicalZ: logicals.logicalZ
+        )
+    }
+
+    /// Computes a symplectic basis of logical operators for a CSS code from its
+    /// X and Z checks.
+    ///
+    /// X logicals span the kernel of the Z checks modulo the X checks; Z
+    /// logicals are chosen so that `X_i` and `Z_j` anticommute exactly when
+    /// `i == j`.
+    public static func logicalOperators(
+        qubitCount: Int,
+        xChecks: [[Int]],
+        zChecks: [[Int]]
+    ) -> (logicalX: [[Int]], logicalZ: [[Int]]) {
+        let xRepresentatives = quotientBasis(checks: zChecks, modulo: xChecks, qubitCount: qubitCount)
+        var zRepresentatives = quotientBasis(checks: xChecks, modulo: zChecks, qubitCount: qubitCount)
+        precondition(xRepresentatives.count == zRepresentatives.count, "Logical counts must agree")
+        let count = xRepresentatives.count
+        guard count > 0 else { return ([], []) }
+
+        // Pairing matrix P[i][j] = X_i . Z_j, then adjust Z to make it the identity.
+        var pairing = [[Int]](repeating: [Int](repeating: 0, count: count), count: count)
+        for i in 0..<count {
+            for j in 0..<count {
+                pairing[i][j] = overlap(xRepresentatives[i], zRepresentatives[j]) % 2
+            }
+        }
+        guard let inverse = invertGF2(pairing) else {
+            preconditionFailure("Logical operators must have a nondegenerate pairing")
+        }
+
+        var logicalZ = [[Int]](repeating: [], count: count)
+        for j in 0..<count {
+            var combined: [Int] = []
+            for k in 0..<count where inverse[j][k] == 1 {
+                combined = symmetricDifference(combined, zRepresentatives[k])
+            }
+            logicalZ[j] = combined
+        }
+
+        return (xRepresentatives, logicalZ)
+    }
+
+    /// Basis of `ker(checks)` modulo `rowspace(modulo)`.
+    private static func quotientBasis(
+        checks: [[Int]],
+        modulo: [[Int]],
+        qubitCount: Int
+    ) -> [[Int]] {
+        let moduloReduction = rrefRows(modulo, qubitCount: qubitCount)
+        let checkReduction = rrefRows(checks, qubitCount: qubitCount)
+        let checkPivots = Set(checkReduction.pivots)
+
+        // Kernel basis of `checks`, reduced into the quotient by `modulo`.
+        var reducedCandidates: [[Bool]] = []
+        for free in 0..<qubitCount where !checkPivots.contains(free) {
+            var vector = [Bool](repeating: false, count: qubitCount)
+            vector[free] = true
+            for (row, pivot) in checkReduction.pivots.enumerated() where checkReduction.rows[row][free] {
+                vector[pivot] = true
+            }
+            for (row, pivot) in moduloReduction.pivots.enumerated() where vector[pivot] {
+                for column in 0..<qubitCount {
+                    vector[column] = vector[column] != moduloReduction.rows[row][column]
+                }
+            }
+            if vector.contains(true) {
+                reducedCandidates.append(vector)
+            }
+        }
+
+        // Keep a maximal independent subset (Gaussian elimination).
+        var echelon: [(vector: [Bool], pivot: Int)] = []
+        for candidate in reducedCandidates {
+            var vector = candidate
+            for (basisVector, pivot) in echelon where vector[pivot] {
+                for column in 0..<qubitCount {
+                    vector[column] = vector[column] != basisVector[column]
+                }
+            }
+            if let pivot = vector.firstIndex(of: true) {
+                echelon.append((vector, pivot))
+                echelon.sort { $0.pivot < $1.pivot }
+            }
+        }
+
+        return echelon.map { entry in
+            entry.vector.indices.filter { entry.vector[$0] }
+        }
+    }
+
+    private static func rrefRows(
+        _ rowSets: [[Int]],
+        qubitCount: Int
+    ) -> (rows: [[Bool]], pivots: [Int]) {
+        var rows = rowSets.map { set -> [Bool] in
+            var row = [Bool](repeating: false, count: qubitCount)
+            for qubit in set { row[qubit] = true }
+            return row
+        }
+        var pivots: [Int] = []
+        var pivotRow = 0
+        for column in 0..<qubitCount {
+            guard let found = (pivotRow..<rows.count).first(where: { rows[$0][column] }) else {
+                continue
+            }
+            rows.swapAt(pivotRow, found)
+            for row in 0..<rows.count where row != pivotRow && rows[row][column] {
+                for c in 0..<qubitCount {
+                    rows[row][c] = rows[row][c] != rows[pivotRow][c]
+                }
+            }
+            pivots.append(column)
+            pivotRow += 1
+        }
+        return (rows, pivots)
+    }
+
+    private static func invertGF2(_ matrix: [[Int]]) -> [[Int]]? {
+        let n = matrix.count
+        var a = matrix.map { $0.map { $0 % 2 } }
+        var inverse = (0..<n).map { i in (0..<n).map { j in i == j ? 1 : 0 } }
+
+        for column in 0..<n {
+            guard let pivot = (column..<n).first(where: { a[$0][column] == 1 }) else {
+                return nil
+            }
+            a.swapAt(column, pivot)
+            inverse.swapAt(column, pivot)
+            for row in 0..<n where row != column && a[row][column] == 1 {
+                for c in 0..<n {
+                    a[row][c] ^= a[column][c]
+                    inverse[row][c] ^= inverse[column][c]
+                }
+            }
+        }
+        return inverse
+    }
+
+    private static func symmetricDifference(_ lhs: [Int], _ rhs: [Int]) -> [Int] {
+        Array(Set(lhs).symmetricDifference(Set(rhs))).sorted()
+    }
 }

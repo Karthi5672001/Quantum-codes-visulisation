@@ -23,6 +23,8 @@ struct LatticeView: View {
                 drawSteane(context: context, size: size)
             case .shor:
                 drawShor(context: context, size: size)
+            case .hamming:
+                drawTanner(context: context, size: size)
             }
         }
     }
@@ -248,6 +250,96 @@ struct LatticeView: View {
         for qubit in 0..<code.qubitCount {
             drawQubit(context: context, at: position(qubit), qubit: qubit, radius: spacing * 0.12)
         }
+    }
+
+    // MARK: - Tanner graph
+
+    /// Bipartite check/qubit layout for codes without a planar geometry.
+    private func drawTanner(context: GraphicsContext, size: CGSize) {
+        let qubitCount = code.qubitCount
+        let padding: CGFloat = 60
+        let qubitY = size.height * 0.58
+        let xCheckY = size.height * 0.28
+        let zCheckY = size.height * 0.84
+
+        func qubitPosition(_ qubit: Int) -> CGPoint {
+            CGPoint(
+                x: padding + CGFloat(qubit) * (size.width - 2 * padding) / CGFloat(max(qubitCount - 1, 1)),
+                y: qubitY
+            )
+        }
+        func checkPosition(_ index: Int, count: Int, y: CGFloat) -> CGPoint {
+            CGPoint(
+                x: padding + (CGFloat(index) + 0.5) * (size.width - 2 * padding) / CGFloat(max(count, 1)),
+                y: y
+            )
+        }
+
+        for (index, check) in code.xChecks.enumerated() {
+            let center = checkPosition(index, count: code.xChecks.count, y: xCheckY)
+            var path = Path()
+            for qubit in check {
+                path.move(to: center)
+                path.addLine(to: qubitPosition(qubit))
+            }
+            context.stroke(path, with: .color(Color(nsColor: TorusPalette.xError).opacity(0.12)), lineWidth: 0.8)
+        }
+
+        for (index, check) in code.zChecks.enumerated() {
+            let center = checkPosition(index, count: code.zChecks.count, y: zCheckY)
+            var path = Path()
+            for qubit in check {
+                path.move(to: center)
+                path.addLine(to: qubitPosition(qubit))
+            }
+            context.stroke(path, with: .color(Color(nsColor: TorusPalette.zError).opacity(0.12)), lineWidth: 0.8)
+        }
+
+        for (index, _) in code.xChecks.enumerated() {
+            drawCheckMarker(
+                context: context,
+                at: checkPosition(index, count: code.xChecks.count, y: xCheckY),
+                violated: round?.xCheckSyndromes[index] ?? false,
+                color: TorusPalette.xError,
+                letter: "X",
+                side: 22
+            )
+        }
+
+        for (index, _) in code.zChecks.enumerated() {
+            drawCheckMarker(
+                context: context,
+                at: checkPosition(index, count: code.zChecks.count, y: zCheckY),
+                violated: round?.zCheckSyndromes[index] ?? false,
+                color: TorusPalette.zError,
+                letter: "Z",
+                side: 22
+            )
+        }
+
+        for qubit in 0..<qubitCount {
+            drawQubit(context: context, at: qubitPosition(qubit), qubit: qubit, radius: 8)
+        }
+    }
+
+    private func drawCheckMarker(
+        context: GraphicsContext,
+        at center: CGPoint,
+        violated: Bool,
+        color: NSColor,
+        letter: String,
+        side: CGFloat
+    ) {
+        let rect = CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
+        let square = Path(roundedRect: rect, cornerRadius: side * 0.2)
+        context.fill(square, with: .color(Color(nsColor: color).opacity(violated ? 0.6 : 0.1)))
+        context.stroke(
+            square,
+            with: .color(Color(nsColor: color).opacity(violated ? 1 : 0.4)),
+            lineWidth: violated ? 2 : 1
+        )
+        let text = Text(letter).font(.system(size: side * 0.5, weight: .bold, design: .monospaced))
+        context.draw(context.resolve(text), at: center)
     }
 
     // MARK: - Shared drawing
