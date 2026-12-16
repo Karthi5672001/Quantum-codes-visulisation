@@ -7,6 +7,7 @@ enum CodeFamily: String, CaseIterable, Identifiable {
     case steane = "Steane"
     case shor = "Shor"
     case hamming = "Hamming"
+    case hypergraph = "HGP"
 
     var id: String { rawValue }
 }
@@ -60,7 +61,7 @@ final class CSSViewModel: ObservableObject {
     var codeDistance: Int {
         switch family {
         case .surface, .repetition: distance
-        case .steane, .shor, .hamming: 3
+        case .steane, .shor, .hamming, .hypergraph: 3
         }
     }
 
@@ -71,6 +72,7 @@ final class CSSViewModel: ObservableObject {
         case .steane: "Steane code"
         case .shor: "Shor code"
         case .hamming: "Quantum Hamming code"
+        case .hypergraph: "Hypergraph product"
         }
     }
 
@@ -86,6 +88,8 @@ final class CSSViewModel: ObservableObject {
             "9-qubit concatenated code: bit flips inside blocks, phase flips across them."
         case .hamming:
             "[[15, 7, 3]] self-dual CSS code: seven logical qubits from fifteen."
+        case .hypergraph:
+            "[[58, 16, 3]] hypergraph product of two Hamming codes: a qLDPC family."
         }
     }
 
@@ -152,6 +156,8 @@ final class CSSViewModel: ObservableObject {
             code = .shor()
         case .hamming:
             code = .quantumHamming()
+        case .hypergraph:
+            code = .hypergraphProduct(.hamming(parityChecks: 3), .hamming(parityChecks: 3))
         }
         engine = CSSErrorCorrection(code: code)
         rng = SeededGenerator(seed: 0xDEC0DE)

@@ -146,6 +146,22 @@ struct CSSCodeTests {
         #expect(minimumLogicalWeight(of: code, zType: false) == 3)
     }
 
+    @Test("Hypergraph product of Hamming codes has 16 logical qubits")
+    func hypergraphProductHamming() {
+        let hamming = ClassicalCode.hamming(parityChecks: 3)
+        let code = CSSCode.hypergraphProduct(hamming, hamming)
+        #expect(code.qubitCount == 58)
+        #expect(code.logicalQubitCount == 16)
+    }
+
+    @Test("Hypergraph product of repetition codes has one logical qubit")
+    func hypergraphProductRepetition() {
+        let repetition = ClassicalCode(qubitCount: 3, checks: [[0, 1], [1, 2]])
+        let code = CSSCode.hypergraphProduct(repetition, repetition)
+        #expect(code.qubitCount == 13)
+        #expect(code.logicalQubitCount == 1)
+    }
+
     @Test("Union-Find corrections always match the syndrome")
     func unionFindValidity() {
         let code = CSSCode.surface(distance: 5)

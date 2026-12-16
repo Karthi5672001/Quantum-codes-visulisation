@@ -206,8 +206,7 @@ extension CSSCode {
     }
 
     /// Computes a symplectic basis of logical operators for a CSS code from its
-    /// X and Z checks.
-    ///
+    /// X and Z checks.    ///
     /// X logicals span the kernel of the Z checks modulo the X checks; Z
     /// logicals are chosen so that `X_i` and `Z_j` anticommute exactly when
     /// `i == j`.
@@ -343,5 +342,80 @@ extension CSSCode {
 
     private static func symmetricDifference(_ lhs: [Int], _ rhs: [Int]) -> [Int] {
         Array(Set(lhs).symmetricDifference(Set(rhs))).sorted()
+    }
+
+    /// Hypergraph product of two classical codes: a CSS code with
+    /// `n1*n2 + m1*m2` qubits and `k1*k2 + (n1-k1)*(n2-k2)` logical qubits.
+    public static func hypergraphProduct(_ first: ClassicalCode, _ second: ClassicalCode) -> CSSCode {
+        let n1 = first.qubitCount
+        let m1 = first.checks.count
+        let n2 = second.qubitCount
+        let m2 = second.checks.count
+        let dataCount = n1 * n2
+        let qubitCount = dataCount + m1 * m2
+
+        func dataQubit(_ a: Int, _ b: Int) -> Int { a * n2 + b }
+        func checkQubit(_ a: Int, _ b: Int) -> Int { dataCount + a * m2 + b }
+
+        // X checks: H1 on data-data plus H2^T on check-check.
+        var xChecks: [[Int]] = []
+        for check1 in 0..<m1 {
+            for qubit2 in 0..<n2 {
+                var support: [Int] = []
+                for qubit1 in first.checks[check1] {
+                    support.append(dataQubit(qubit1, qubit2))
+                }
+                for check2 in 0..<m2 where second.checks[check2].contains(qubit2) {
+                    support.append(checkQubit(check1, check2))
+                }
+                xChecks.append(support)
+            }
+        }
+
+        // Z checks: H2 on data-data plus H1^T on check-check.
+        var zChecks: [[Int]] = []
+        for qubit1 in 0..<n1 {
+            for check2 in 0..<m2 {
+                var support: [Int] = []
+                for qubit2 in second.checks[check2] {
+                    support.append(dataQubit(qubit1, qubit2))
+                }
+                for check1 in 0..<m1 where first.checks[check1].contains(qubit1) {
+                    support.append(checkQubit(check1, check2))
+                }
+                zChecks.append(support)
+            }
+        }
+
+        let logicals = logicalOperators(qubitCount: qubitCount, xChecks: xChecks, zChecks: zChecks)
+        return CSSCode(
+            qubitCount: qubitCount,
+            xChecks: xChecks,
+            zChecks: zChecks,
+            logicalX: logicals.logicalX,
+            logicalZ: logicals.logicalZ
+        )
+    }
+}
+
+/// A classical binary linear code given by its parity-check matrix.
+public struct ClassicalCode: Sendable {
+    public let qubitCount: Int
+    public let checks: [[Int]]
+
+    public init(qubitCount: Int, checks: [[Int]]) {
+        precondition(qubitCount >= 1, "A classical code needs at least one bit")
+        self.qubitCount = qubitCount
+        self.checks = checks.map { Array(Set($0)).sorted() }
+    }
+
+    /// The `[2^r - 1, 2^r - 1 - r, 3]` Hamming code.
+    public static func hamming(parityChecks r: Int) -> ClassicalCode {
+        precondition(r >= 2, "Hamming code needs at least two parity checks")
+        let qubitCount = (1 << r) - 1
+        let checks = (0..<r).map { row in
+            (0..<qubitCount).filter { ((($0 + 1) >> row) & 1) == 1 }
+        }
+        return ClassicalCode(qubitCount: qubitCount, checks: checks)
     }
 }

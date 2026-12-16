@@ -25,6 +25,8 @@ struct LatticeView: View {
                 drawShor(context: context, size: size)
             case .hamming:
                 drawTanner(context: context, size: size)
+            case .hypergraph:
+                drawTanner(context: context, size: size)
             }
         }
     }
@@ -318,7 +320,13 @@ struct LatticeView: View {
         }
 
         for qubit in 0..<qubitCount {
-            drawQubit(context: context, at: qubitPosition(qubit), qubit: qubit, radius: 8)
+            let spacing = (size.width - 2 * padding) / CGFloat(max(qubitCount - 1, 1))
+            drawQubit(
+                context: context,
+                at: qubitPosition(qubit),
+                qubit: qubit,
+                radius: min(8, spacing * 0.35)
+            )
         }
     }
 
