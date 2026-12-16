@@ -29,6 +29,10 @@ final class CSSViewModel: ObservableObject {
     @Published var errorRate = 0.05
     @Published var showLogicalX = true
     @Published var showLogicalZ = true
+    @Published var rounds = 3
+    @Published var measurementErrorRate = 0.01
+    @Published private(set) var spaceTimeSample: Double?
+    @Published private(set) var isSampling = false
 
     @Published private(set) var code: CSSCode
     @Published private(set) var lastRound: CSSRound?
@@ -105,6 +109,31 @@ final class CSSViewModel: ObservableObject {
         logicalZ = engine.logicalZ
         logicalFailures = 0
         sampledLogicalErrorRate = nil
+        spaceTimeSample = nil
+    }
+
+    var supportsSpaceTime: Bool { CSSErrorCorrection.isGraphlike(code) }
+
+    func sampleSpaceTime(trials: Int = 100) {
+        guard !isSampling, supportsSpaceTime else { return }
+        isSampling = true
+        let code = self.code
+        let dataRate = errorRate
+        let measurementRate = measurementErrorRate
+        let rounds = self.rounds
+        Task {
+            let rate = await Task.detached(priority: .userInitiated) {
+                code.spaceTimeLogicalErrorRate(
+                    dataErrorRate: dataRate,
+                    measurementErrorRate: measurementRate,
+                    rounds: rounds,
+                    trials: trials,
+                    seed: 7
+                )
+            }.value
+            spaceTimeSample = rate
+            isSampling = false
+        }
     }
 
     private func rebuild() {
@@ -125,5 +154,6 @@ final class CSSViewModel: ObservableObject {
         logicalZ = engine.logicalZ
         logicalFailures = 0
         sampledLogicalErrorRate = nil
+        spaceTimeSample = nil
     }
 }

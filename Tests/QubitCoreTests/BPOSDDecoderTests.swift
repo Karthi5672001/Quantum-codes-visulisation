@@ -61,4 +61,39 @@ struct BPOSDDecoderTests {
         )
         #expect(round.logicalFlips.isEmpty)
     }
+
+    @Test("Space-time decoding with no noise has no logical failures")
+    func spaceTimeNoNoise() {
+        let code = CSSCode.surface(distance: 3)
+        let rate = code.spaceTimeLogicalErrorRate(
+            dataErrorRate: 0,
+            measurementErrorRate: 0,
+            rounds: 3,
+            trials: 5,
+            seed: 1
+        )
+        #expect(rate == 0)
+    }
+
+    @Test("Space-time logical error rate grows with noise")
+    func spaceTimeScaling() {
+        let code = CSSCode.surface(distance: 3)
+        let low = code.spaceTimeLogicalErrorRate(
+            dataErrorRate: 0.005,
+            measurementErrorRate: 0.005,
+            rounds: 3,
+            trials: 40,
+            seed: 2
+        )
+        let high = code.spaceTimeLogicalErrorRate(
+            dataErrorRate: 0.3,
+            measurementErrorRate: 0.3,
+            rounds: 3,
+            trials: 40,
+            seed: 2
+        )
+        #expect(low < 0.1)
+        #expect(high > 0.3)
+        #expect(low < high)
+    }
 }

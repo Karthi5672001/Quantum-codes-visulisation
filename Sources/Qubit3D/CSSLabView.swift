@@ -21,6 +21,7 @@ struct CSSLabView: View {
                 errorControls
                 actionButtons
                 logicalSection
+                spaceTimeSection
             }
             .padding(24)
         }
@@ -173,6 +174,50 @@ struct CSSLabView: View {
                 Capsule().fill(active ? Color(nsColor: color).opacity(0.3) : Color.white.opacity(0.05))
             )
             .foregroundStyle(active ? Color(nsColor: color) : Color.white.opacity(0.3))
+    }
+
+    private var spaceTimeSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionLabel("SPACE-TIME")
+
+            HStack {
+                Text("Rounds")
+                Spacer()
+                Picker("Rounds", selection: $model.rounds) {
+                    ForEach([1, 3, 5], id: \.self) { value in
+                        Text("\(value)").tag(value)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 120)
+            }
+
+            HStack {
+                Text("Measurement error")
+                Spacer()
+                Text(String(format: "%.1f%%", model.measurementErrorRate * 100))
+            }
+            Slider(value: $model.measurementErrorRate, in: 0...0.1, step: 0.005)
+
+            smallButton(model.isSampling ? "Sampling…" : "Sample 100 trials") {
+                model.sampleSpaceTime()
+            }
+            .disabled(model.isSampling || !model.supportsSpaceTime)
+
+            if let rate = model.spaceTimeSample {
+                infoRow("Space-time logical rate", String(format: "%.1f%%", rate * 100))
+            }
+
+            Text(model.supportsSpaceTime
+                 ? "Repeated noisy rounds decoded over space and time."
+                 : "Space-time matching needs a graphlike code; color codes use BP+OSD.")
+                .font(.system(size: 10))
+                .foregroundStyle(Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 12, design: .monospaced))
+        .foregroundStyle(Color.white.opacity(0.8))
     }
 
     // MARK: - Lattice panel
