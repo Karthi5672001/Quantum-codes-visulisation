@@ -35,10 +35,15 @@ struct LatticeView: View {
 
     private func drawSurface(context: GraphicsContext, size: CGSize) {
         let d = distance
-        let padding: CGFloat = 56
+        let padding: CGFloat = 64
         let cell = min(size.width - 2 * padding, size.height - 2 * padding) / CGFloat(max(d - 1, 1))
         let originX = (size.width - cell * CGFloat(d - 1)) / 2
         let originY = (size.height - cell * CGFloat(d - 1)) / 2
+
+        // Cap sizes so boundary checks never run into the panel edges.
+        let checkCell = min(cell, 84)
+        let logicalOffset = min(cell * 0.22, 28)
+        let markerRadius = min(cell * 0.13, 11)
 
         func position(_ qubit: Int) -> CGPoint {
             let a = qubit % d
@@ -53,7 +58,7 @@ struct LatticeView: View {
                 violated: round?.xCheckSyndromes[index] ?? false,
                 color: TorusPalette.xError,
                 letter: "X",
-                cell: cell
+                cell: checkCell
             )
         }
 
@@ -64,7 +69,7 @@ struct LatticeView: View {
                 violated: round?.zCheckSyndromes[index] ?? false,
                 color: TorusPalette.zError,
                 letter: "Z",
-                cell: cell
+                cell: checkCell
             )
         }
 
@@ -73,7 +78,7 @@ struct LatticeView: View {
                 context: context,
                 points: logical.sorted().map(position),
                 color: TorusPalette.logicalZ,
-                offset: CGVector(dx: 0, dy: -cell * 0.22)
+                offset: CGVector(dx: 0, dy: -logicalOffset)
             )
         }
 
@@ -82,12 +87,12 @@ struct LatticeView: View {
                 context: context,
                 points: logical.sorted().map(position),
                 color: TorusPalette.logicalX,
-                offset: CGVector(dx: -cell * 0.22, dy: 0)
+                offset: CGVector(dx: -logicalOffset, dy: 0)
             )
         }
 
         for qubit in 0..<code.qubitCount {
-            drawQubit(context: context, at: position(qubit), qubit: qubit, radius: cell * 0.13)
+            drawQubit(context: context, at: position(qubit), qubit: qubit, radius: markerRadius)
         }
     }
 
@@ -140,7 +145,7 @@ struct LatticeView: View {
         }
 
         for qubit in 0..<code.qubitCount {
-            drawQubit(context: context, at: position(qubit), qubit: qubit, radius: spacing * 0.16)
+            drawQubit(context: context, at: position(qubit), qubit: qubit, radius: min(spacing * 0.16, 12))
         }
     }
 
