@@ -25,7 +25,7 @@ struct CSSLabView: View {
             }
             .padding(24)
         }
-        .frame(width: 340)
+        .frame(width: 400)
         .background(Color(red: 0.05, green: 0.06, blue: 0.09))
     }
 
@@ -48,12 +48,13 @@ struct CSSLabView: View {
         VStack(alignment: .leading, spacing: 10) {
             sectionLabel("CODE")
 
+            // Six families no longer fit a segmented control, so use a menu.
             Picker("Family", selection: $model.family) {
                 ForEach(CodeFamily.allCases) { family in
                     Text(family.rawValue).tag(family)
                 }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
             .labelsHidden()
 
             if model.family == .surface || model.family == .repetition {
