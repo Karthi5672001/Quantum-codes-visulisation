@@ -485,6 +485,25 @@ struct ToricCodeView: View {
     private var gridToolbar: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
+                miniButton(model.isDemoRunning ? "Running…" : "Run demo") {
+                    model.runDemo()
+                }
+                .disabled(model.isDemoRunning)
+
+                Text("H all → CNOT layer → code state → logical X̄_A")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(Color.white.opacity(0.3))
+                Spacer()
+            }
+
+            if let caption = model.demoCaption {
+                Text(caption)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.cyan.opacity(0.75))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 8) {
                 ForEach(PlaygroundGate.allCases) { gate in
                     gateChip(gate)
                 }
@@ -493,6 +512,7 @@ struct ToricCodeView: View {
                     .foregroundStyle(Color.white.opacity(0.3))
                 Spacer()
             }
+            .disabled(model.isDemoRunning)
 
             HStack(spacing: 8) {
                 miniButton("H all") { model.hadamardAll() }
@@ -503,6 +523,7 @@ struct ToricCodeView: View {
                 miniButton("Reset") { model.resetPlayground() }
                 Spacer()
             }
+            .disabled(model.isDemoRunning)
 
             HStack(spacing: 14) {
                 Text("logical")

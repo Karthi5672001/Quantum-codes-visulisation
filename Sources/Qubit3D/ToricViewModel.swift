@@ -82,6 +82,8 @@ final class ToricViewModel: ObservableObject {
     @Published var selectedGate: PlaygroundGate = .h
     @Published private(set) var playgroundVectors: [SIMD3<Double>] = []
     @Published private(set) var logicalExpectations: [Int] = [0, 0, 0, 0]
+    @Published private(set) var isDemoRunning = false
+    @Published private(set) var demoCaption: String?
 
     @Published private(set) var inspectedCell: InspectedCell?
     @Published private(set) var braid: BraidState?
@@ -363,6 +365,37 @@ final class ToricViewModel: ObservableObject {
     func resetPlayground() {
         playground = StabilizerState(qubitCount: 2 * size * size)
         refreshPlayground()
+    }
+
+    /// Scripted tour of the Qubits view: purity -> entanglement -> code state ->
+    /// logical operator, with a caption at each step.
+    func runDemo() {
+        guard !isDemoRunning else { return }
+        isDemoRunning = true
+        resetPlayground()
+        demoCaption = "Start: every qubit is pure - all arrows point up."
+
+        Task {
+            try? await Task.sleep(for: .milliseconds(1200))
+            hadamardAll()
+            demoCaption = "Hadamard: every arrow swings to the equator."
+
+            try? await Task.sleep(for: .milliseconds(1200))
+            cnotLayer()
+            demoCaption = "CNOT layer: entanglement spreads and arrows start collapsing into dots."
+
+            try? await Task.sleep(for: .milliseconds(1200))
+            prepareCodeState()
+            demoCaption = "Toric code ground state: every local arrow is gone - all qubits are maximally mixed."
+
+            try? await Task.sleep(for: .milliseconds(1600))
+            applyLogicalX(0)
+            demoCaption = "Logical X̄_A: nothing changes locally, but ⟨Z̄_A⟩ flipped. Logical information lives in correlations."
+
+            try? await Task.sleep(for: .milliseconds(1600))
+            demoCaption = "Done. Try the gates yourself, or run the demo again."
+            isDemoRunning = false
+        }
     }
 
     private func refreshPlayground() {
