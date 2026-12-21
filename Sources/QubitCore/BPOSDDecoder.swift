@@ -59,7 +59,7 @@ public struct BPOSDDecoder: Sendable {
         for _ in 0..<maxIterations {
             // Check nodes (min-sum).
             for (checkIndex, check) in checkMatrix.enumerated() {
-                for (position, qubit) in check.enumerated() {
+                for (position, _) in check.enumerated() {
                     var sign: Double = syndrome[checkIndex] ? -1 : 1
                     var magnitude = Double.infinity
                     for (otherPosition, otherQubit) in check.enumerated() where otherPosition != position {

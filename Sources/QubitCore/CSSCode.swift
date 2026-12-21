@@ -216,7 +216,7 @@ extension CSSCode {
         zChecks: [[Int]]
     ) -> (logicalX: [[Int]], logicalZ: [[Int]]) {
         let xRepresentatives = quotientBasis(checks: zChecks, modulo: xChecks, qubitCount: qubitCount)
-        var zRepresentatives = quotientBasis(checks: xChecks, modulo: zChecks, qubitCount: qubitCount)
+        let zRepresentatives = quotientBasis(checks: xChecks, modulo: zChecks, qubitCount: qubitCount)
         precondition(xRepresentatives.count == zRepresentatives.count, "Logical counts must agree")
         let count = xRepresentatives.count
         guard count > 0 else { return ([], []) }
