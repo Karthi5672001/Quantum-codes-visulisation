@@ -34,6 +34,7 @@ struct QubitLabView: View {
                 noiseSection
                 measurementSection
                 readout
+                entanglementSection
                 resetButton
             }
             .padding(24)
@@ -360,6 +361,22 @@ struct QubitLabView: View {
                     .fill(Color.black.opacity(0.35))
             )
         }
+    }
+
+    private var entanglementSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            sectionLabel("ENTANGLEMENT · S(q|rest)")
+            ForEach(0..<model.qubitCount, id: \.self) { qubit in
+                HStack {
+                    Text("q\(qubit) : rest")
+                    Spacer()
+                    Text(String(format: "%.3f bits", model.entanglementEntropy(of: qubit)))
+                        .foregroundStyle(Color.white.opacity(0.55))
+                }
+            }
+        }
+        .font(.system(size: 11, design: .monospaced))
+        .foregroundStyle(Color.white.opacity(0.8))
     }
 
     private var resetButton: some View {

@@ -185,6 +185,12 @@ final class QubitViewModel: ObservableObject {
         return "CCX/CCZ: q\(others[0]),q\(others[1]) + q\(selectedQubit) · CSWAP: q\(selectedQubit) controls q\(others[0]),q\(others[1])"
     }
 
+    func entanglementEntropy(of qubit: Int) -> Double {
+        densityMode
+            ? density.entanglementEntropy(of: qubit)
+            : state.entanglementEntropy(bipartition: [qubit])
+    }
+
     // MARK: - Circuit building
 
     func apply(_ gate: Gate) {
