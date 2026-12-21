@@ -33,7 +33,7 @@ struct ContentView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minWidth: 1120, minHeight: 760)
+        .frame(minWidth: 1180, minHeight: 760)
         .preferredColorScheme(.dark)
         .background(Color(red: 0.035, green: 0.045, blue: 0.07))
     }

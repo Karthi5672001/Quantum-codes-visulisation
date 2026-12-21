@@ -7,20 +7,15 @@ struct QubitLabView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            sidebar
-            VStack(spacing: 0) {
-                registerPanel
-                Divider().overlay(Color.white.opacity(0.08))
-                qSpherePanel
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(red: 0.035, green: 0.045, blue: 0.07))
+            controlRail
+            centerColumn
+            resultRail
         }
     }
 
-    // MARK: - Sidebar
+    // MARK: - Left rail (inputs)
 
-    private var sidebar: some View {
+    private var controlRail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
@@ -32,6 +27,31 @@ struct QubitLabView: View {
                 }
                 circuitSection
                 noiseSection
+            }
+            .padding(24)
+        }
+        .frame(width: 310)
+        .background(Color(red: 0.05, green: 0.06, blue: 0.09))
+    }
+
+    // MARK: - Center (visualization)
+
+    private var centerColumn: some View {
+        VStack(spacing: 0) {
+            registerPanel
+            Divider().overlay(Color.white.opacity(0.08))
+            qSpherePanel
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.035, green: 0.045, blue: 0.07))
+    }
+
+    // MARK: - Right rail (outputs)
+
+    private var resultRail: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                resultHeader
                 measurementSection
                 readout
                 entanglementSection
@@ -39,8 +59,23 @@ struct QubitLabView: View {
             }
             .padding(24)
         }
-        .frame(width: 340)
+        .frame(width: 310)
         .background(Color(red: 0.05, green: 0.06, blue: 0.09))
+        .overlay(alignment: .leading) {
+            Divider().overlay(Color.white.opacity(0.08))
+        }
+    }
+
+    private var resultHeader: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("RESULTS")
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .tracking(2)
+                .foregroundStyle(Color.cyan.opacity(0.8))
+            Text("Sampling & observables")
+                .font(.system(size: 18, weight: .semibold, design: .rounded))
+                .foregroundStyle(Color.white)
+        }
     }
 
     private var header: some View {
