@@ -143,6 +143,7 @@ struct QubitLabView: View {
             Text(gate.rawValue)
                 .font(.system(size: 15, weight: .semibold, design: .monospaced))
                 .frame(maxWidth: .infinity, minHeight: 40)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.white)
@@ -180,6 +181,7 @@ struct QubitLabView: View {
             Text(title)
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .frame(maxWidth: .infinity, minHeight: 32)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.white.opacity(0.85))
@@ -291,6 +293,7 @@ struct QubitLabView: View {
                 Text("Sample 1000 shots")
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .frame(maxWidth: .infinity, minHeight: 30)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.white.opacity(0.8))
@@ -421,6 +424,7 @@ struct QubitLabView: View {
             Text("Reset register")
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
                 .frame(maxWidth: .infinity, minHeight: 36)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.white.opacity(0.8))
@@ -489,6 +493,7 @@ struct QubitLabView: View {
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
                         .padding(.horizontal, 7)
                         .frame(height: 20)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.white.opacity(0.5))
@@ -522,6 +527,7 @@ struct QubitLabView: View {
             Image(systemName: symbol)
                 .font(.system(size: 10, weight: .semibold))
                 .frame(width: 26, height: 22)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.white.opacity(0.75))

@@ -93,6 +93,7 @@ struct ToricCodeView: View {
                 Text("Run error-correction round")
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
                     .frame(maxWidth: .infinity, minHeight: 38)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.black.opacity(0.85))
@@ -107,6 +108,7 @@ struct ToricCodeView: View {
                 Text("Reset")
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
                     .frame(maxWidth: .infinity, minHeight: 32)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.white.opacity(0.75))
@@ -551,6 +553,7 @@ struct ToricCodeView: View {
             Text(gate.rawValue)
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .frame(width: 30, height: 26)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(model.selectedGate == gate ? Color.black.opacity(0.85) : Color.white.opacity(0.8))
@@ -566,6 +569,7 @@ struct ToricCodeView: View {
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .padding(.horizontal, 10)
                 .frame(height: 26)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.white.opacity(0.8))

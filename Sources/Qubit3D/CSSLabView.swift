@@ -106,6 +106,7 @@ struct CSSLabView: View {
                 Text("Run error-correction round")
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
                     .frame(maxWidth: .infinity, minHeight: 38)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.black.opacity(0.85))
@@ -322,6 +323,7 @@ struct CSSLabView: View {
             Text(title)
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .frame(maxWidth: .infinity, minHeight: 30)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.white.opacity(0.8))
