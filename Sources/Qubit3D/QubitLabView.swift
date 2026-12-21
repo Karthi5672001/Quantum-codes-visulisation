@@ -27,6 +27,9 @@ struct QubitLabView: View {
                 registerControls
                 gateGrid
                 entanglingGates
+                if model.qubitCount == 3 {
+                    threeQubitSection
+                }
                 circuitSection
                 noiseSection
                 measurementSection
@@ -165,10 +168,45 @@ struct QubitLabView: View {
                 actionButton("Kickback") { model.loadPreset(.kickback) }
                 actionButton("Grover") { model.loadPreset(.grover) }
             }
+            actionButton("W state") { model.loadPreset(.wState) }
             HStack(spacing: 8) {
                 actionButton("Import") { model.importCircuit() }
                 actionButton("Export") { model.exportCircuit() }
             }
+        }
+    }
+
+    private var threeQubitSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionLabel("3-QUBIT GATES")
+
+            HStack(spacing: 8) {
+                actionButton("CCX") { model.applyMulti(.toffoli) }
+                actionButton("CSWAP") { model.applyMulti(.fredkin) }
+                actionButton("CCZ") { model.applyMulti(.ccz) }
+            }
+            HStack(spacing: 8) {
+                actionButton("Margolus") { model.applyMulti(.margolus) }
+                actionButton("MAJ") { model.applyMulti(.majority) }
+            }
+            HStack(spacing: 8) {
+                actionButton("D(θ)") { model.applyMulti(.deutsch) }
+                actionButton("CCRz(θ)") { model.applyMulti(.ccrz) }
+            }
+
+            HStack(spacing: 8) {
+                Text("θ")
+                Slider(value: $model.multiGateAngle, in: 0...(2 * .pi))
+                Text(String(format: "%.2f", model.multiGateAngle))
+                    .frame(width: 36, alignment: .trailing)
+            }
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundStyle(Color.white.opacity(0.7))
+
+            Text(model.multiGateRoles)
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

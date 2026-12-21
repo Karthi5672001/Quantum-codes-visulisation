@@ -7,32 +7,35 @@ public enum RotationAxis: String, CaseIterable, Sendable, Codable {
     case z
 }
 
-extension QuantumState {
-    /// Applies the rotation `exp(-i angle/2 * axis)` to one qubit.
-    public mutating func applyRotation(_ axis: RotationAxis, angle: Double, to qubit: Int) {
+extension RotationAxis {
+    /// The 2x2 unitary `exp(-i angle/2 * axis)`.
+    public func matrix(angle: Double) -> [[Complex]] {
         let cosine = cos(angle / 2)
         let sine = sin(angle / 2)
-
-        let matrix: [[Complex]]
-        switch axis {
+        switch self {
         case .x:
-            matrix = [
+            return [
                 [Complex(cosine), Complex(0, -sine)],
                 [Complex(0, -sine), Complex(cosine)],
             ]
         case .y:
-            matrix = [
+            return [
                 [Complex(cosine), Complex(-sine)],
                 [Complex(sine), Complex(cosine)],
             ]
         case .z:
-            matrix = [
+            return [
                 [Complex(cos(angle / 2), -sin(angle / 2)), .zero],
                 [.zero, Complex(cos(angle / 2), sin(angle / 2))],
             ]
         }
+    }
+}
 
-        apply(matrix, to: [qubit])
+extension QuantumState {
+    /// Applies the rotation `exp(-i angle/2 * axis)` to one qubit.
+    public mutating func applyRotation(_ axis: RotationAxis, angle: Double, to qubit: Int) {
+        apply(axis.matrix(angle: angle), to: [qubit])
     }
 }
 
