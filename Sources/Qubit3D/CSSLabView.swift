@@ -20,6 +20,7 @@ struct CSSLabView: View {
                 codeControls
                 errorControls
                 actionButtons
+                demoSection
                 logicalSection
                 spaceTimeSection
             }
@@ -116,6 +117,23 @@ struct CSSLabView: View {
             HStack(spacing: 8) {
                 smallButton("Sample 200") { model.sampleLogicalErrorRate() }
                 smallButton("Reset") { model.reset() }
+            }
+        }
+    }
+
+    private var demoSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionLabel("DEMO")
+            smallButton(model.isDemoRunning ? "Running…" : "Run demo") {
+                model.runDemo()
+            }
+            .disabled(model.isDemoRunning)
+
+            if let caption = model.demoCaption {
+                Text(caption)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.cyan.opacity(0.75))
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

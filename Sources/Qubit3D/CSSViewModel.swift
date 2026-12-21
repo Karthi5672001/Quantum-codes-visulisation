@@ -42,6 +42,8 @@ final class CSSViewModel: ObservableObject {
     @Published private(set) var logicalZ: [Bool]
     @Published private(set) var logicalFailures = 0
     @Published private(set) var sampledLogicalErrorRate: Double?
+    @Published private(set) var isDemoRunning = false
+    @Published private(set) var demoCaption: String?
 
     private var engine: CSSErrorCorrection
     private var rng = SeededGenerator(seed: 0xDEC0DE)
@@ -107,6 +109,50 @@ final class CSSViewModel: ObservableObject {
             rounds: rounds,
             seed: 7
         )
+    }
+
+    /// Scripted tour: one physical error, then a full logical loop, with a
+    /// caption at each step.
+    func runDemo() {
+        guard !isDemoRunning else { return }
+        isDemoRunning = true
+        reset()
+        demoCaption = "Reset: no errors, every logical frame is I."
+
+        Task {
+            try? await Task.sleep(for: .milliseconds(1200))
+
+            var single = [Bool](repeating: false, count: code.qubitCount)
+            single[0] = true
+            applyDemoRound(
+                xErrors: single,
+                zErrors: [Bool](repeating: false, count: code.qubitCount)
+            )
+            demoCaption = "One X error on q0 (cyan): the Z checks containing it light up, and the decoder proposes a correction."
+
+            try? await Task.sleep(for: .milliseconds(1800))
+
+            var loop = [Bool](repeating: false, count: code.qubitCount)
+            for qubit in code.logicalX[0] {
+                loop[qubit] = true
+            }
+            applyDemoRound(
+                xErrors: loop,
+                zErrors: [Bool](repeating: false, count: code.qubitCount)
+            )
+            demoCaption = "A full logical X̄ loop: no check is violated at all, yet the frame card flipped X̄ - a logical error is invisible to every stabilizer."
+
+            try? await Task.sleep(for: .milliseconds(1800))
+            demoCaption = "Done. Use the error slider and Run error-correction round for random noise."
+            isDemoRunning = false
+        }
+    }
+
+    private func applyDemoRound(xErrors: [Bool], zErrors: [Bool]) {
+        lastRound = engine.process(xErrors: xErrors, zErrors: zErrors)
+        logicalX = engine.logicalX
+        logicalZ = engine.logicalZ
+        logicalFailures = engine.logicalFailures
     }
 
     func reset() {
