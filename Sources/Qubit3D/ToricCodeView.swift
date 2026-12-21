@@ -435,8 +435,8 @@ struct ToricCodeView: View {
             legendItem("Z error", TorusPalette.zError)
             legendItem("correction", TorusPalette.correction)
             legendItem("residual", TorusPalette.residual)
-            legendItem("e anyon", TorusPalette.eAnyon)
-            legendItem("m anyon", TorusPalette.mAnyon)
+            legendRing("e anyon", TorusPalette.eAnyon)
+            legendRing("m anyon", TorusPalette.mAnyon)
             legendItem("X̄ loop", TorusPalette.logicalX)
             legendItem("Z̄ loop", TorusPalette.logicalZ)
             Spacer()
@@ -451,6 +451,17 @@ struct ToricCodeView: View {
     private func legendItem(_ label: String, _ color: NSColor) -> some View {
         HStack(spacing: 5) {
             Circle().fill(Color(nsColor: color)).frame(width: 7, height: 7)
+            Text(label)
+        }
+        .font(.system(size: 9, design: .monospaced))
+        .foregroundStyle(Color.white.opacity(0.5))
+    }
+
+    /// Anyons are drawn as a white core inside a colored ring, so the legend
+    /// shows a ring for them.
+    private func legendRing(_ label: String, _ color: NSColor) -> some View {
+        HStack(spacing: 5) {
+            Circle().stroke(Color(nsColor: color), lineWidth: 1.5).frame(width: 8, height: 8)
             Text(label)
         }
         .font(.system(size: 9, design: .monospaced))

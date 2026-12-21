@@ -27,8 +27,7 @@ public struct QuantumState: Sendable {
     public var dimension: Int { amplitudes.count }
 
     /// Applies a single-qubit gate to `qubit`.
-    public mutating func apply(_ gate: Gate, to qubit: Int) {
-        precondition((0..<qubitCount).contains(qubit), "Qubit index out of range")
+    public mutating func apply(_ gate: Gate, to qubit: Int) {        precondition((0..<qubitCount).contains(qubit), "Qubit index out of range")
         let matrix = gate.matrix
         let qubitStride = 1 << qubit
         let blockSize = qubitStride << 1
@@ -59,6 +58,40 @@ public struct QuantumState: Sendable {
             let b = amplitudes[paired]
             amplitudes[index] = matrix[0][0] * a + matrix[0][1] * b
             amplitudes[paired] = matrix[1][0] * a + matrix[1][1] * b
+        }
+    }
+
+    /// Applies an arbitrary `2^m x 2^m` unitary to `m` qubits.
+    ///
+    /// Matrix index bit `p` corresponds to `qubits[p]`.
+    public mutating func apply(_ matrix: [[Complex]], to qubits: [Int]) {
+        let m = qubits.count
+        let size = 1 << m
+        precondition(m >= 1, "At least one qubit is required")
+        precondition(matrix.count == size && matrix.allSatisfy { $0.count == size },
+                     "Matrix size must match the qubit count")
+        precondition(Set(qubits).count == m, "Qubits must be distinct")
+        precondition(qubits.allSatisfy { (0..<qubitCount).contains($0) }, "Qubit index out of range")
+
+        let masks = qubits.map { 1 << $0 }
+        let targetMask = masks.reduce(0) { $0 | $1 }
+
+        for base in 0..<dimension where base & targetMask == 0 {
+            var indices = [Int](repeating: base, count: size)
+            for (position, mask) in masks.enumerated() {
+                for index in 0..<size where (index >> position) & 1 == 1 {
+                    indices[index] |= mask
+                }
+            }
+
+            let old = indices.map { amplitudes[$0] }
+            for row in 0..<size {
+                var value = Complex.zero
+                for column in 0..<size {
+                    value = value + matrix[row][column] * old[column]
+                }
+                amplitudes[indices[row]] = value
+            }
         }
     }
 

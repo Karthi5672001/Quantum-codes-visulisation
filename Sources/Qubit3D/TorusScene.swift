@@ -344,17 +344,34 @@ final class TorusScene {
     }
 
     private func anyonNode(at position: SIMD3<Float>, color: NSColor, radius: CGFloat) -> SCNNode {
-        let sphere = SCNSphere(radius: radius)
-        sphere.segmentCount = 16
+        let container = SCNNode()
+        container.simdPosition = position
 
-        let material = SCNMaterial()
-        material.diffuse.contents = color
-        material.emission.contents = color
-        material.lightingModel = .constant
-        sphere.materials = [material]
+        // White core: anyons never read as a qubit-error dot.
+        let core = SCNSphere(radius: radius * 0.5)
+        core.segmentCount = 16
+        let coreMaterial = SCNMaterial()
+        coreMaterial.diffuse.contents = NSColor.white
+        coreMaterial.emission.contents = NSColor.white
+        coreMaterial.lightingModel = .constant
+        core.materials = [coreMaterial]
+        container.addChildNode(SCNNode(geometry: core))
 
-        let node = SCNNode(geometry: sphere)
-        node.simdPosition = position
-        return node
+        // Colored ring keeps the anyon-type color but adds a distinct shape.
+        let ring = SCNTorus(ringRadius: radius * 1.05, pipeRadius: radius * 0.2)
+        ring.ringSegmentCount = 32
+        ring.pipeSegmentCount = 8
+        let ringMaterial = SCNMaterial()
+        ringMaterial.diffuse.contents = color
+        ringMaterial.emission.contents = color
+        ringMaterial.lightingModel = .constant
+        ring.materials = [ringMaterial]
+        let ringNode = SCNNode(geometry: ring)
+        let billboard = SCNBillboardConstraint()
+        billboard.freeAxes = .all
+        ringNode.constraints = [billboard]
+        container.addChildNode(ringNode)
+
+        return container
     }
 }
