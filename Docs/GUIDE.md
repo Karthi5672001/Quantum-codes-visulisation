@@ -19,6 +19,8 @@ Sources/QubitCore    Simulation engine (no UI dependencies)
 Sources/Qubit3D      SwiftUI + SceneKit macOS app
 Sources/QubitBench   Command-line scale benchmark
 Tests/QubitCoreTests Unit tests
+Packaging            Info.plist, app icon and its generator
+scripts              make_app.sh (builds the .app bundle, zip and DMG)
 Docs                 This guide
 ```
 
@@ -179,3 +181,4 @@ Known limits:
 - Under CLT, SwiftPM does not pass the Swift Testing macro plugin, so `make test` loads it explicitly. With full Xcode, plain `swift test` works.
 - SwiftUI's newer macros (`@State`, `@Observable`) are unavailable under CLT, so the app uses `ObservableObject`/`@StateObject` instead.
 - The `ld: warning: search path ... not found` lines during builds are harmless CLT linker notices.
+- **Packaging:** `make app` runs `scripts/make_app.sh`: builds the release executable, assembles `dist/Qubit3D.app` from `Packaging/Info.plist` + `Packaging/Icon.icns` (regenerable with `Packaging/make_icon.swift`), ad-hoc signs it (`codesign --sign -`; not notarized, so first launch needs right-click → Open), and writes `Qubit3D-<version>-macOS.zip` and `.dmg` into `dist/`. The version string is the latest reachable git tag without the `v` prefix, or `$VERSION` if set.

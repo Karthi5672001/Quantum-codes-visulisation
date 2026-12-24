@@ -2,7 +2,7 @@ SWIFT_BIN := $(shell xcrun --find swift 2>/dev/null || which swift)
 PLUGIN_DIR := $(dir $(SWIFT_BIN))../lib/swift/host/plugins
 TESTING_PLUGIN := $(PLUGIN_DIR)/testing/libTestingMacros.dylib
 
-.PHONY: build run test clean
+.PHONY: build run test app clean
 
 build:
 	swift build
@@ -14,6 +14,10 @@ run:
 # to the compiler, so load it explicitly.
 test:
 	swift test -Xswiftc -load-plugin-library -Xswiftc $(TESTING_PLUGIN)
+
+# Build Qubit3D.app (release, ad-hoc signed) + zip/DMG into dist/.
+app:
+	./scripts/make_app.sh
 
 clean:
 	swift package clean

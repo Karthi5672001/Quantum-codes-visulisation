@@ -41,6 +41,22 @@ Union-Find fallback, BP+OSD decoding, and GF(2) validation of every CSS code.
 make run        # or: swift run Qubit3D
 ```
 
+## Download / build the app
+
+Releases ship a ready-to-run bundle: download the `.zip` or `.dmg` for your
+version from the GitHub Releases page, unzip, and move `Qubit3D.app` to
+Applications. The build is ad-hoc signed (not notarized), so on first launch
+right-click the app and choose **Open** to get past Gatekeeper.
+
+To build it yourself from source:
+
+```sh
+make app        # release build -> dist/Qubit3D.app + Qubit3D-<version>.zip/.dmg
+```
+
+The artifact version suffix comes from the latest reachable git tag
+(override with `VERSION=x.y.z ./scripts/make_app.sh`).
+
 ## Test
 
 ```sh
