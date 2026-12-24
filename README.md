@@ -26,9 +26,9 @@ Three interactive labs in one macOS app:
   scripted error-correction demo.
 
 Core highlights: dense statevector engine, packed stabilizer simulator,
-detector error models, exact/branch-and-bound matching with weighted
-Union-Find fallback, BP+OSD decoding, and GF(2) validation of every CSS code.
-104 tests.
+detector error models, belief matching for correlated circuit-level faults,
+exact/branch-and-bound matching with weighted Union-Find fallback, BP+OSD
+decoding, and GF(2) validation of every CSS code. 108 tests.
 
 ## Requirements
 

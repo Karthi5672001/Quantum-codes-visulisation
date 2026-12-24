@@ -194,6 +194,157 @@ extension ToricCode {
         )
     }
 
+    /// Builds the mechanism-level detector error model used by belief
+    /// matching: one mechanism per distinct (detector pattern, data error)
+    /// pair a single fault can produce in any round, with the pattern
+    /// decomposed into graphlike components.
+    public static func mechanismDetectorErrorModel(
+        lattice: ToricLattice,
+        rounds: Int,
+        errorRate: Double,
+        zSector: Bool
+    ) -> MechanismDetectorErrorModel {
+        let circuit = roundCircuit(lattice)
+        let checkCount = zSector ? lattice.vertexCount : lattice.faceCount
+        let detectorCount = checkCount * (rounds + 1)
+        let qubitCount = lattice.qubitCount
+
+        struct MechanismKey: Hashable {
+            var detectors: [Int]
+            var dataWords: [UInt64]
+        }
+        func words(_ bits: [Bool]) -> [UInt64] {
+            var result = [UInt64](repeating: 0, count: (bits.count + 63) / 64)
+            for (index, bit) in bits.enumerated() where bit {
+                result[index >> 6] |= UInt64(1) << UInt64(index & 63)
+            }
+            return result
+        }
+
+        var accumulated: [MechanismKey: (probability: Double, decomposition: [MechanismEdge])] = [:]
+
+        for fault in enumerateFaults(lattice: lattice, circuit: circuit, errorRate: errorRate) {
+            let dataQubits = (0..<qubitCount).filter {
+                zSector ? fault.dataZ[$0] : fault.dataX[$0]
+            }
+            let flippedChecks = zSector
+                ? (0..<lattice.vertexCount).filter { fault.vertexFlips[$0] }
+                : (0..<lattice.faceCount).filter { fault.faceFlips[$0] }
+            guard !dataQubits.isEmpty || !flippedChecks.isEmpty else { continue }
+
+            for round in 0..<rounds {
+                var components: [MechanismEdge] = []
+                for qubit in dataQubits {
+                    let (first, second) = zSector
+                        ? lattice.edgeVertices(qubit)
+                        : lattice.edgeFaces(qubit)
+                    var dataError = [Bool](repeating: false, count: qubitCount)
+                    dataError[qubit] = true
+                    let a = round * checkCount + first
+                    let b = round * checkCount + second
+                    components.append(MechanismEdge(detectors: [min(a, b), max(a, b)], dataError: dataError))
+                }
+                for check in flippedChecks {
+                    components.append(MechanismEdge(
+                        detectors: [round * checkCount + check, (round + 1) * checkCount + check],
+                        dataError: [Bool](repeating: false, count: qubitCount)
+                    ))
+                }
+
+                let decomposition = decompose(components: components)
+                var detectorParity = [Bool](repeating: false, count: detectorCount)
+                for component in decomposition {
+                    for detector in component.detectors {
+                        detectorParity[detector].toggle()
+                    }
+                }
+                let detectors = detectorParity.indices.filter { detectorParity[$0] }
+                guard !detectors.isEmpty else { continue }
+
+                var dataError = [Bool](repeating: false, count: qubitCount)
+                for qubit in dataQubits { dataError[qubit] = true }
+
+                let key = MechanismKey(detectors: detectors, dataWords: words(dataError))
+                if var current = accumulated[key] {
+                    // Independent mechanisms with the same effect combine by XOR convolution.
+                    current.probability = current.probability * (1 - fault.probability)
+                        + fault.probability * (1 - current.probability)
+                    accumulated[key] = current
+                } else {
+                    accumulated[key] = (fault.probability, decomposition)
+                }
+            }
+        }
+
+        let mechanisms = accumulated
+            .sorted { lhs, rhs in
+                if lhs.key.detectors != rhs.key.detectors {
+                    return lhs.key.detectors.lexicographicallyPrecedes(rhs.key.detectors)
+                }
+                return lhs.key.dataWords.lexicographicallyPrecedes(rhs.key.dataWords)
+            }
+            .map { key, value in
+                var dataError = [Bool](repeating: false, count: qubitCount)
+                for qubit in 0..<qubitCount
+                where key.dataWords[qubit >> 6] & (UInt64(1) << UInt64(qubit & 63)) != 0 {
+                    dataError[qubit] = true
+                }
+                return DetectorMechanism(
+                    detectors: key.detectors,
+                    probability: value.probability,
+                    dataError: dataError,
+                    decomposition: value.decomposition
+                )
+            }
+
+        return MechanismDetectorErrorModel(
+            detectorCount: detectorCount,
+            qubitCount: qubitCount,
+            mechanisms: mechanisms
+        )
+    }
+
+    /// XOR-merges components that share a detector until all remaining
+    /// components are detector-disjoint pairs or singletons. The XOR of the
+    /// merged components' detector sets is the XOR of the originals.
+    private static func decompose(components: [MechanismEdge]) -> [MechanismEdge] {
+        var components = components.filter { !$0.detectors.isEmpty }
+        var searching = true
+        while searching {
+            searching = false
+            var firstSeen: [Int: Int] = [:]
+            mergeLoop: for (j, component) in components.enumerated() {
+                for detector in component.detectors {
+                    guard let i = firstSeen[detector] else {
+                        firstSeen[detector] = j
+                        continue
+                    }
+                    var mergedDetectors = Set(components[i].detectors)
+                    for other in components[j].detectors {
+                        if !mergedDetectors.insert(other).inserted {
+                            mergedDetectors.remove(other)
+                        }
+                    }
+                    var mergedData = components[i].dataError
+                    for qubit in 0..<mergedData.count where components[j].dataError[qubit] {
+                        mergedData[qubit].toggle()
+                    }
+                    var rest: [MechanismEdge] = []
+                    for (k, candidate) in components.enumerated() where k != i && k != j {
+                        rest.append(candidate)
+                    }
+                    if !mergedDetectors.isEmpty {
+                        rest.append(MechanismEdge(detectors: mergedDetectors.sorted(), dataError: mergedData))
+                    }
+                    components = rest
+                    searching = true
+                    break mergeLoop
+                }
+            }
+        }
+        return components
+    }
+
     // MARK: Fault enumeration
 
     private struct Fault {

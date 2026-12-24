@@ -5,6 +5,9 @@ import QubitCore
 //
 //   swift run -c release QubitBench <n>        dense statevector, n qubits
 //   swift run -c release QubitBench stab <L>   stabilizer playground, L x L toric lattice
+//   swift run -c release QubitBench circuit <L> <p> <trials>
+//                                              circuit-level toric logical error
+//                                              rate, independent matching vs belief matching
 
 let arguments = CommandLine.arguments.dropFirst()
 let numbers = arguments.compactMap { Int($0) }
@@ -18,7 +21,44 @@ func report(_ label: String, _ elapsed: Duration) {
     print(String(format: "  %-30@ %8.3f s", label as NSString, seconds(elapsed)))
 }
 
-if arguments.contains("stab") {
+if arguments.contains("circuit") {
+    let positional = arguments
+        .flatMap { $0.split(separator: " ").map(String.init) }
+        .filter { $0 != "circuit" }
+    let size = positional.first.flatMap { Int($0) } ?? 5
+    let rate = positional.first(where: { $0.contains(".") }).flatMap { Double($0) } ?? 0.002
+    let trials = positional.count >= 3 ? Int(positional[2]) ?? 100 : 100
+    let rounds = max(size, 3)
+
+    print("Circuit-level benchmark: L = \(size), p = \(rate), rounds = \(rounds), trials = \(trials)")
+
+    let lattice = ToricLattice(size: size)
+    for zSector in [false, true] {
+        let model = ToricCode.mechanismDetectorErrorModel(
+            lattice: lattice, rounds: rounds, errorRate: rate, zSector: zSector
+        )
+        let hyperedges = model.mechanisms.filter { $0.detectors.count != 2 }.count
+        print("  \(zSector ? "Z" : "X") sector: \(model.mechanisms.count) mechanisms "
+            + "(\(hyperedges) hyperedges), \(model.edges.count) decomposed edges, "
+            + "\(model.detectorCount) detectors")
+    }
+
+    var start = clock.now
+    let independent = ToricCode.circuitLevelLogicalErrorRate(
+        size: size, gateErrorRate: rate, rounds: rounds, trials: trials,
+        seed: 7, decoder: .independentMatching
+    )
+    report("independent matching:", start.duration(to: clock.now))
+    print("  independent logical error rate: \(independent)")
+
+    start = clock.now
+    let belief = ToricCode.circuitLevelLogicalErrorRate(
+        size: size, gateErrorRate: rate, rounds: rounds, trials: trials,
+        seed: 7, decoder: .beliefMatching(maxIterations: 20)
+    )
+    report("belief matching:", start.duration(to: clock.now))
+    print("  belief-matching logical error rate: \(belief)")
+} else if arguments.contains("stab") {
     let size = numbers.first ?? 22
     let qubitCount = 2 * size * size
     print("Stabilizer benchmark: L = \(size), n = \(qubitCount)")

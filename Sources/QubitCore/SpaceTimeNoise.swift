@@ -1,5 +1,15 @@
 import Foundation
 
+/// Decoder choice for circuit-level (space-time) experiments.
+public enum CircuitLevelDecoder: Sendable {
+    /// Match over the decomposed DEM graph with independent fault
+    /// probabilities per edge.
+    case independentMatching
+    /// Belief matching: BP over the mechanism DEM, then matching with
+    /// BP-updated edge weights. Accounts for correlated (hook) faults.
+    case beliefMatching(maxIterations: Int)
+}
+
 extension ToricCode {
     // MARK: - Noise models
 
@@ -37,18 +47,32 @@ extension ToricCode {
     /// reset errors.
     ///
     /// Faults are propagated as a Pauli frame, and decoding uses a detector
-    /// error model built from single-fault propagation with weighted
-    /// Union-Find matching.
+    /// error model built from single-fault propagation. The default decoder
+    /// is belief matching, which models correlated faults as mechanisms;
+    /// `independentMatching` reproduces the older per-edge matching.
     public static func circuitLevelLogicalErrorRate(
         size: Int,
         gateErrorRate: Double,
         rounds: Int,
         trials: Int,
-        seed: UInt64 = 1
+        seed: UInt64 = 1,
+        decoder: CircuitLevelDecoder = .beliefMatching(maxIterations: 20)
     ) -> Double {
         let lattice = ToricLattice(size: size)
-        let xModel = detectorErrorModel(lattice: lattice, rounds: rounds, errorRate: gateErrorRate, zSector: false)
-        let zModel = detectorErrorModel(lattice: lattice, rounds: rounds, errorRate: gateErrorRate, zSector: true)
+        let decodeX: ([Bool]) -> [Bool]
+        let decodeZ: ([Bool]) -> [Bool]
+        switch decoder {
+        case .independentMatching:
+            let xModel = detectorErrorModel(lattice: lattice, rounds: rounds, errorRate: gateErrorRate, zSector: false)
+            let zModel = detectorErrorModel(lattice: lattice, rounds: rounds, errorRate: gateErrorRate, zSector: true)
+            decodeX = { xModel.correction(for: $0) }
+            decodeZ = { zModel.correction(for: $0) }
+        case .beliefMatching(let maxIterations):
+            let xModel = mechanismDetectorErrorModel(lattice: lattice, rounds: rounds, errorRate: gateErrorRate, zSector: false)
+            let zModel = mechanismDetectorErrorModel(lattice: lattice, rounds: rounds, errorRate: gateErrorRate, zSector: true)
+            decodeX = { xModel.correction(for: $0, maxBPIterations: maxIterations) }
+            decodeZ = { zModel.correction(for: $0, maxBPIterations: maxIterations) }
+        }
         var rng = SeededGenerator(seed: seed)
         var failures = 0
 
@@ -61,7 +85,7 @@ extension ToricCode {
                 measurementErrors: simulation.faceFlips,
                 zSector: false
             )
-            let xResidual = zip(xTotal, xModel.correction(for: xDetectors)).map { $0 != $1 }
+            let xResidual = zip(xTotal, decodeX(xDetectors)).map { $0 != $1 }
 
             let (zDetectors, zTotal) = spaceTimeDetectors(
                 lattice: lattice,
@@ -69,7 +93,7 @@ extension ToricCode {
                 measurementErrors: simulation.vertexFlips,
                 zSector: true
             )
-            let zResidual = zip(zTotal, zModel.correction(for: zDetectors)).map { $0 != $1 }
+            let zResidual = zip(zTotal, decodeZ(zDetectors)).map { $0 != $1 }
 
             if logicalFailure(lattice: lattice, residual: xResidual, zSector: false)
                 || logicalFailure(lattice: lattice, residual: zResidual, zSector: true) {
@@ -85,7 +109,8 @@ extension ToricCode {
         sizes: [Int],
         errorRates: [Double],
         trials: Int,
-        seed: UInt64 = 1
+        seed: UInt64 = 1,
+        decoder: CircuitLevelDecoder = .beliefMatching(maxIterations: 20)
     ) -> [ThresholdSample] {
         var samples: [ThresholdSample] = []
         for (sizeIndex, size) in sizes.enumerated() {
@@ -95,7 +120,8 @@ extension ToricCode {
                     gateErrorRate: rate,
                     rounds: max(size, 3),
                     trials: trials,
-                    seed: seed &+ UInt64(sizeIndex &* 1_000 &+ rateIndex)
+                    seed: seed &+ UInt64(sizeIndex &* 1_000 &+ rateIndex),
+                    decoder: decoder
                 )
                 samples.append(ThresholdSample(size: size, errorRate: rate, logicalErrorRate: logical))
             }

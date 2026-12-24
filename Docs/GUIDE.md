@@ -58,8 +58,9 @@ This is what makes 1000+ qubits tractable: the state is `O(n^2)` bits instead of
 | `ToricLattice.swift` | The `L x L` torus combinatorics: `2L^2` qubits on edges, X-type checks on vertices, Z-type checks on faces, plus the four logical operators (two X/Z pairs). |
 | `ToricCode.swift` | Error-correction rounds on the toric code: injects X/Z errors, computes syndromes, decodes, tracks the accumulated logical Pauli frame, and runs Monte Carlo error-rate sweeps. |
 | `UnionFindDecoder.swift` | The matching decoder, in three tiers: exact bitmask DP (<= 12 defects), bounded branch-and-bound search (up to 40 defects), then weighted Union-Find as the fallback. |
-| `DetectorErrorModel.swift` | Builds a detector error model from the syndrome-extraction circuit: enumerates every gate/measurement/reset fault, propagates it as a Pauli frame, and records which detectors flip and what data error remains. |
-| `SpaceTimeNoise.swift` | Runs repeated noisy rounds and decodes them in space-time (syndromes over time, with data and measurement edges). Provides the phenomenological and circuit-level noise models, including the extraction circuit and its fault simulation. |
+| `DetectorErrorModel.swift` | Builds detector error models from the syndrome-extraction circuit: enumerates every gate/measurement/reset fault, propagates it as a Pauli frame, and records which detectors flip and what data error remains. Produces both the decomposed per-edge DEM and the mechanism-level DEM (hyperedges with graphlike decompositions) used by belief matching. |
+| `BeliefMatching.swift` | Belief-matching decoder (Higgott & Gidney, PRX 2023): sum-product BP over the mechanism-detector factor graph; if the BP hard decision satisfies the syndrome it is used directly, otherwise a matching graph is built with edge probabilities summed from BP marginals and decoded by matching. |
+| `SpaceTimeNoise.swift` | Runs repeated noisy rounds and decodes them in space-time (syndromes over time, with data and measurement edges). Provides the phenomenological and circuit-level noise models, including the extraction circuit and its fault simulation. Circuit-level decoding defaults to belief matching (`CircuitLevelDecoder.beliefMatching`); `.independentMatching` selects the older per-edge matching for comparison. |
 
 ## 1.4 CSS codes
 
@@ -131,6 +132,7 @@ Families: **Surface** (rotated, distance 3/5/7), **Repetition**, **Steane** (`[[
 ```sh
 swift run -c release QubitBench 28        # dense statevector, 28 qubits
 swift run -c release QubitBench stab 22   # stabilizer playground, L = 22 (968 qubits)
+swift run -c release QubitBench circuit 5 0.002 200   # circuit-level logical rates: independent vs belief matching
 ```
 
 Dense mode reports memory and gate times; `stab` mode reports Bloch-vector computation times.
@@ -139,7 +141,7 @@ Dense mode reports memory and gate times; `stab` mode reports Bloch-vector compu
 
 # 4. Tests
 
-`make test` runs 104 tests in 14 suites:
+`make test` runs 108 tests in 15 suites:
 
 - `ComplexTests`, `QuantumStateTests`, `QSphereTests` - dense engine, gates, Bloch vectors, sampling
 - `MultiQubitGateTests` - Toffoli/Fredkin/CCZ/Margolus/MAJ/Deutsch/CCRz unitarity and action, rotations
@@ -151,6 +153,7 @@ Dense mode reports memory and gate times; `stab` mode reports Bloch-vector compu
 - `CSSCodeTests` - CSS framework, surface-code exact distance (d=3,5), Steane/Shor/Hamming/HGP parameters, decoder validity, Union-Find
 - `BPOSDDecoderTests` - color-code correction, decoder selection, space-time decoding
 - `PhenomenologicalNoiseTests` - noise models and threshold sampling
+- `BeliefMatchingTests` - BP hyperedge recovery, DEM decomposition property, belief-vs-independent circuit-level comparison
 
 ---
 
@@ -172,7 +175,7 @@ Dense mode reports memory and gate times; `stab` mode reports Bloch-vector compu
 Known limits:
 
 - The matching decoder is exact bitmask DP for ≤12 defects and bounded branch-and-bound up to 40 defects, with weighted Union-Find as the fallback; there is no full Blossom MWPM implementation.
-- Circuit-level decoding treats each detector-error-model fault as independent graph edges. Correlated (hyperedge) faults are not yet exploited jointly — a provenance-pairing attempt regressed the diagnostics and was reverted — so the circuit-level threshold (~0.2%) is conservative relative to correlated decoders.
+- Circuit-level decoding uses belief matching over the single-fault mechanism DEM (`QubitBench circuit <L> <p> <trials>` races it against independent-edge matching; at L=5, p=0.4% it cuts the logical rate from 7.7% to 5.7%). Remaining conservatism: the DEM is built from single faults only, and the X/Z sectors are decoded independently, so cross-sector correlations (e.g. from Y faults) are not modeled.
 - CSS families are limited to those listed in §2.3. General triangular color-code patches beyond the Steane code, a color-code restriction decoder, and heavy-hex (subsystem/gauge) codes are not implemented.
 
 # 6. Toolchain notes

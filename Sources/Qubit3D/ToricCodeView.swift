@@ -419,7 +419,7 @@ struct ToricCodeView: View {
         case .phenomenological:
             "Same crossing with faulty measurements: each experiment runs L rounds with data errors and noisy stabilizer outcomes, decoded in space-time. Each point averages 100 experiments."
         case .circuitLevel:
-            "Gate-level noise: the full syndrome-extraction circuit with depolarizing faults on every gate, plus measurement and reset errors. Each experiment runs L rounds and is decoded in space-time with a naive (hook-error-unaware) decoder, so the threshold is conservative. Each point averages 60 experiments."
+            "Gate-level noise: the full syndrome-extraction circuit with depolarizing faults on every gate, plus measurement and reset errors. Each experiment runs L rounds and is decoded in space-time with belief matching, which models correlated hook faults as single mechanisms. Each point averages 60 experiments."
         }
     }
 
