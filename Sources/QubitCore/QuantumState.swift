@@ -27,7 +27,8 @@ public struct QuantumState: Sendable {
     public var dimension: Int { amplitudes.count }
 
     /// Applies a single-qubit gate to `qubit`.
-    public mutating func apply(_ gate: Gate, to qubit: Int) {        precondition((0..<qubitCount).contains(qubit), "Qubit index out of range")
+    public mutating func apply(_ gate: Gate, to qubit: Int) {
+        precondition((0..<qubitCount).contains(qubit), "Qubit index out of range")
         let matrix = gate.matrix
         let qubitStride = 1 << qubit
         let blockSize = qubitStride << 1

@@ -298,7 +298,7 @@ final class ToricViewModel: ObservableObject {
         braid = current
     }
 
-    // MARK: - 98-qubit playground
+    // MARK: - Stabilizer playground (one Bloch vector per physical qubit)
 
     func applyPlaygroundGate(to edge: Int) {
         switch selectedGate {

@@ -40,6 +40,12 @@ final class TorusScene {
     private var braidMNode: SCNNode?
     private var braidPsiNode: SCNNode?
 
+    // Cached last-applied state, so unchanged markers/anyons are not rewritten
+    // (and their materials not re-uploaded) on every SwiftUI update.
+    private var lastQubitCategories: [UInt8] = []
+    private var lastAnyonVertices: [Int]?
+    private var lastAnyonFaces: [Int]?
+
     func update(_ visualization: TorusVisualization) {
         if visualization.size != currentSize {
             rebuild(size: visualization.size)
@@ -97,6 +103,9 @@ final class TorusScene {
         qubitNodes = []
         logicalXNodes = []
         logicalZNodes = []
+        lastQubitCategories = []
+        lastAnyonVertices = nil
+        lastAnyonFaces = nil
         currentSize = size
 
         addTorusSurface()
@@ -167,6 +176,7 @@ final class TorusScene {
 
     private func addQubits(size: Int) {
         qubitNodes = []
+        let idleColor = TorusPalette.qubit
         let markerRadius: CGFloat = size <= 8 ? 0.04 : (size <= 14 ? 0.03 : 0.022)
         for edge in 0..<(2 * size * size) {
             let cell = edge / 2
@@ -188,8 +198,8 @@ final class TorusScene {
 
             let material = SCNMaterial()
             material.lightingModel = .constant
-            material.diffuse.contents = TorusPalette.qubit
-            material.emission.contents = TorusPalette.qubit
+            material.diffuse.contents = idleColor
+            material.emission.contents = idleColor
             sphere.materials = [material]
 
             let node = SCNNode(geometry: sphere)
@@ -255,21 +265,36 @@ final class TorusScene {
         let xErrors = Set(visualization.xErrorEdges)
         let zErrors = Set(visualization.zErrorEdges)
 
+        // Palette colors are computed properties (fresh NSColor per access),
+        // so hoist them once per update instead of once per qubit.
+        // Categories: 0 idle, 1 X, 2 Z, 3 both, 4 correction, 5 residual.
+        let palette: [NSColor] = [
+            TorusPalette.qubit, TorusPalette.xError, TorusPalette.zError,
+            TorusPalette.both, TorusPalette.correction, TorusPalette.residual,
+        ]
+
+        if lastQubitCategories.count != qubitNodes.count {
+            lastQubitCategories = [UInt8](repeating: 255, count: qubitNodes.count)
+        }
+
         for (edge, node) in qubitNodes.enumerated() {
-            let color: NSColor
+            let category: UInt8
             if residual.contains(edge) {
-                color = TorusPalette.residual
+                category = 5
             } else if correction.contains(edge) {
-                color = TorusPalette.correction
+                category = 4
             } else if xErrors.contains(edge) && zErrors.contains(edge) {
-                color = TorusPalette.both
+                category = 3
             } else if xErrors.contains(edge) {
-                color = TorusPalette.xError
+                category = 1
             } else if zErrors.contains(edge) {
-                color = TorusPalette.zError
+                category = 2
             } else {
-                color = TorusPalette.qubit
+                category = 0
             }
+            guard category != lastQubitCategories[edge] else { continue }
+            lastQubitCategories[edge] = category
+            let color = palette[Int(category)]
             node.geometry?.firstMaterial?.diffuse.contents = color
             node.geometry?.firstMaterial?.emission.contents = color
         }
@@ -281,6 +306,11 @@ final class TorusScene {
     }
 
     private func updateAnyons(_ visualization: TorusVisualization) {
+        guard visualization.anyonVertices != lastAnyonVertices
+            || visualization.anyonFaces != lastAnyonFaces else { return }
+        lastAnyonVertices = visualization.anyonVertices
+        lastAnyonFaces = visualization.anyonFaces
+
         for child in dynamicNode.childNodes {
             child.removeFromParentNode()
         }

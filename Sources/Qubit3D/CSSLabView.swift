@@ -116,7 +116,10 @@ struct CSSLabView: View {
             )
 
             HStack(spacing: 8) {
-                smallButton("Sample 200") { model.sampleLogicalErrorRate() }
+                smallButton(model.isSamplingLogicalRate ? "Sampling…" : "Sample 200") {
+                    model.sampleLogicalErrorRate()
+                }
+                .disabled(model.isSamplingLogicalRate)
                 smallButton("Reset") { model.reset() }
             }
         }

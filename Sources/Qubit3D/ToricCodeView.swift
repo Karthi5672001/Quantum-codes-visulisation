@@ -415,7 +415,7 @@ struct ToricCodeView: View {
     private var thresholdCaption: String {
         switch model.noiseMode {
         case .codeCapacity:
-            "Below the threshold, growing L suppresses the logical error rate; above it, larger codes fail more often. Each point averages 200 rounds of data errors, decoded with Union-Find."
+            "Below the threshold, growing L suppresses the logical error rate; above it, larger codes fail more often. Each point averages 200 rounds of data errors, decoded with matching (exact DP / branch-and-bound, weighted Union-Find fallback)."
         case .phenomenological:
             "Same crossing with faulty measurements: each experiment runs L rounds with data errors and noisy stabilizer outcomes, decoded in space-time. Each point averages 100 experiments."
         case .circuitLevel:

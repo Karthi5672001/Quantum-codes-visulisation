@@ -42,6 +42,7 @@ final class CSSViewModel: ObservableObject {
     @Published private(set) var logicalZ: [Bool]
     @Published private(set) var logicalFailures = 0
     @Published private(set) var sampledLogicalErrorRate: Double?
+    @Published private(set) var isSamplingLogicalRate = false
     @Published private(set) var isDemoRunning = false
     @Published private(set) var demoCaption: String?
 
@@ -103,12 +104,22 @@ final class CSSViewModel: ObservableObject {
     }
 
     func sampleLogicalErrorRate(rounds: Int = 200) {
-        sampledLogicalErrorRate = CSSErrorCorrection.logicalErrorRate(
-            code: code,
-            errorRate: errorRate,
-            rounds: rounds,
-            seed: 7
-        )
+        guard !isSamplingLogicalRate else { return }
+        isSamplingLogicalRate = true
+        let code = self.code
+        let rate = errorRate
+        Task {
+            let sampled = await Task.detached(priority: .userInitiated) {
+                CSSErrorCorrection.logicalErrorRate(
+                    code: code,
+                    errorRate: rate,
+                    rounds: rounds,
+                    seed: 7
+                )
+            }.value
+            sampledLogicalErrorRate = sampled
+            isSamplingLogicalRate = false
+        }
     }
 
     /// Scripted tour: one physical error, then a full logical loop, with a
