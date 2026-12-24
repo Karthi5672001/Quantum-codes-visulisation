@@ -8,22 +8,27 @@ See [Docs/GUIDE.md](Docs/GUIDE.md) for a tour of every component.
 
 Three interactive labs in one macOS app:
 
-- **Qubit Lab** - full-state views for 1-3 qubits: Bloch register, Q-sphere,
-  step-through circuit timeline, presets, JSON import/export, quantum-trajectory
-  noise and an exact density-matrix ensemble view, and a 1000-shot measurement
-  histogram.
+- **Qubit Lab** - full-state views for 1-3 qubits in a three-column layout
+  (controls / visualization / results): Bloch register, Q-sphere, step-through
+  circuit timeline, 1-, 2- and 3-qubit gates (CCX, CSWAP, CCZ, Margolus, MAJ,
+  Deutsch, CCRz), presets, JSON import/export, quantum-trajectory noise and an
+  exact density-matrix ensemble view, entanglement-entropy readout, and a
+  1000-shot measurement histogram.
 - **Toric Code Lab** - the toric code on a 3D torus up to L=22 (968 physical
   qubits): anyons, matching decoding, logical loops and frame, anyon braiding
   and fusion, a stabilizer inspector, threshold sweeps under code-capacity,
   phenomenological and circuit-level noise, and a ~1000-qubit stabilizer
-  playground.
-- **CSS Codes Lab** - repetition, rotated surface, Steane and Shor codes as 2D
-  lattice diagrams, decoded by matching or BP+OSD, with space-time decoding
-  under measurement errors.
+  playground with a guided demo.
+- **CSS Codes Lab** - repetition, rotated surface, Steane `[[7,1,3]]`, Shor
+  `[[9,1,3]]`, quantum Hamming `[[15,7,3]]` and hypergraph-product
+  Hamming⊗Hamming `[[58,16,3]]` codes as 2D lattice diagrams, decoded by
+  matching or BP+OSD, with space-time decoding under measurement errors and a
+  scripted error-correction demo.
 
 Core highlights: dense statevector engine, packed stabilizer simulator,
-detector error models, weighted Union-Find with exact matching for small defect
-sets, and GF(2) validation of every CSS code. 87 tests.
+detector error models, exact/branch-and-bound matching with weighted
+Union-Find fallback, BP+OSD decoding, and GF(2) validation of every CSS code.
+104 tests.
 
 ## Requirements
 
